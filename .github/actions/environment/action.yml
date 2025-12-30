@@ -1,0 +1,36 @@
+name: "Setup Environment"
+description: "Install uv, sync dependencies versioned in uv.lock and cache the venv, add the venv to PATH and optioonally configure git credentials for private repos."
+
+inputs:
+  token:
+    description: "GitHub Token for private repos"
+    required: false
+    default: ""
+
+runs:
+  using: "composite"
+  steps:
+
+    - name: Configure Git Credentials
+      if: ${{ inputs.token != '' }}
+      shell: bash
+      run: |
+        git config --global url."https://${{ inputs.token }}@github.com/".insteadOf "https://github.com/"
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@v7
+      with:
+        # Enable uploading of the uv cache: true, false, or auto (enabled on GitHub-hosted runners, disabled on self-hosted runners)
+        enable-cache: "auto"
+        # Key the cache STRICTLY to the lockfile.
+        cache-dependency-glob: "uv.lock"
+
+    - name: Sync Dependencies
+      shell: bash
+      # Stick to uv.lock for reproducible installs
+      run: uv sync --frozen
+
+    # Add venv to PATH 
+    - name: Add venv to PATH
+      shell: bash
+      run: echo "$PWD/.venv/bin" >> $GITHUB_PATH

@@ -1,13 +1,42 @@
 [project]
 name = "fiddledyn"
 version = "0.1.0"
-description = "Add your description here"
+description = "A dynamic config loader and serializer based on Fiddle."
 readme = "README.md"
-authors = [
-    { name = "acecchini", email = "ale.cecchini.valette@gmail.com" }
+authors = [{ name = "acecchini", email = "ale.cecchini.valette@gmail.com" }]
+requires-python = ">=3.12,<3.13"
+dependencies = ["fiddle", "nemo_run"]
+
+
+[dependency-groups]
+dev = [
+  "ruff>=0.14.10",
+  "pyright>=1.1.407",
+  "pytest>=9.0.2",
+  "pre-commit>=4.5.1",
+  "ipykernel>=7.1.0",
+  "matplotlib>=3.10.8",
 ]
-requires-python = ">=3.12"
-dependencies = []
+
+[tool.pyright]
+typeCheckingMode = "standard"
+include = ["src", "tests"]
+reportUnusedImport = "warning"
+pythonVersion = "3.12"
+pythonPlatform = "Linux"
+venvPath = "."
+venv = ".venv"
+
+
+[tool.uv]
+environments = ["sys_platform == 'linux'", "sys_platform == 'darwin'"]
+default-groups = ["dev"]
+required-version = ">=0.9.18,<0.10.0"
+
+
+[tool.uv.sources]
+fiddle = { git = "https://github.com/google/fiddle.git" }
+nemo_run = { git = "https://github.com/NVIDIA-NeMo/Run.git" }
 
 [build-system]
 requires = ["uv_build>=0.9.18,<0.10.0"]
