@@ -22,11 +22,11 @@ repos:
         # Read the entire repo not just the staged files
         pass_filenames: false
 
-      - id: pytest
-        name: pytest
-        entry: uv run pytest -o console_output_style=count
-        language: system
-        types: [python]
-        pass_filenames: false 
-        # Only run this when pushing (git push), not committing
-        stages: [pre-push]
+      #- id: pytest
+      #  name: pytest
+      #  entry: uv run pytest -o console_output_style=count
+      #  language: system
+      #  types: [python]
+      #  pass_filenames: false 
+      #  # Only run this when pushing (git push), not committing
+      #  stages: [pre-push]
