@@ -1,33 +1,28 @@
 import collections
 import inspect
-from typing import Any, Dict, Optional, Set
+from typing import Any
 
 import fiddle as fdl
 import nemo_run as run
+import yaml
 
 
-def config_to_dict(cfg: Any) -> Any:
-  """
-  Serializes a Config to a dictionary with smart DAG detection.
-  Pass 1: Counts references.
-  Pass 2: Serializes, adding _id_ only where needed.
-  """
-  # --- Pass 1: Count References ---
+def config_to_dict(cfg: Any, include_defaults: bool = False) -> Any:
   ref_counts = collections.defaultdict(int)
-  _tally_references(cfg, ref_counts, set())
+  _tally_references(cfg, ref_counts, set(), include_defaults)
 
-  # --- Pass 2: Serialize ---
-  ctx = SerializationContext(ref_counts)
+  ctx = SerializationContext(ref_counts, include_defaults)
   return _serialize_recursive(cfg, ctx)
 
 
 class SerializationContext:
-  def __init__(self, ref_counts):
+  def __init__(self, ref_counts, include_defaults: bool):
     self.ref_counts = ref_counts
-    self.memo: Dict[int, str] = {}  # id(obj) -> assigned_string_id
+    self.include_defaults = include_defaults
+    self.memo: dict[int, str] = {}
     self.counter = 0
 
-  def get_ref(self, obj_id: int) -> Optional[str]:
+  def get_ref(self, obj_id: int) -> str | None:
     return self.memo.get(obj_id)
 
   def assign_id(self, obj_id: int) -> str:
@@ -37,79 +32,87 @@ class SerializationContext:
     return new_id
 
 
-def _tally_references(cfg: Any, counts: Dict[int, int], visited_ids: Set[int]):
-  """Recursively counts how many times each Config object appears."""
+def _tally_references(
+  cfg: Any, counts: dict[int, int], visited_ids: set[int], include_defaults: bool
+):
+  """Recursively counts references (including defaults if requested)."""
   if isinstance(cfg, (list, tuple)):
     for item in cfg:
-      _tally_references(item, counts, visited_ids)
+      _tally_references(item, counts, visited_ids, include_defaults)
     return
-
   if isinstance(cfg, dict):
     for value in cfg.values():
-      _tally_references(value, counts, visited_ids)
+      _tally_references(value, counts, visited_ids, include_defaults)
     return
-
-  # Only track Fiddle/NeMo Configs
   if not isinstance(cfg, (run.Config, run.Partial, fdl.Config, fdl.Partial)):
     return
 
   obj_id = id(cfg)
   counts[obj_id] += 1
-
   if obj_id in visited_ids:
     return
   visited_ids.add(obj_id)
 
-  # Recurse into children
+  # Recurse explicit args
   for arg_val in cfg.__arguments__.values():
-    _tally_references(arg_val, counts, visited_ids)
+    _tally_references(arg_val, counts, visited_ids, include_defaults)
+
+  # Recurse defaults
+  if include_defaults:
+    try:
+      sig = inspect.signature(cfg.__fn_or_cls__)
+      pos_index = 0
+      all_args = cfg.__arguments__
+      for name, param in sig.parameters.items():
+        is_present = False
+        if param.kind == inspect.Parameter.POSITIONAL_ONLY:
+          if pos_index in all_args:
+            is_present = True
+          pos_index += 1
+        elif name in all_args:
+          is_present = True
+
+        if not is_present and param.default is not inspect.Parameter.empty:
+          _tally_references(param.default, counts, visited_ids, include_defaults)
+    except (ValueError, TypeError):
+      pass
 
 
 def _serialize_recursive(cfg: Any, ctx: SerializationContext) -> Any:
-  # 1. Handle Containers
+  # 1. Base Types
   if isinstance(cfg, (list, tuple)):
     return [_serialize_recursive(x, ctx) for x in cfg]
   if isinstance(cfg, dict):
     return {k: _serialize_recursive(v, ctx) for k, v in cfg.items()}
-
-  # 2. Handle Primitives
   if not isinstance(cfg, (run.Config, run.Partial, fdl.Config, fdl.Partial)):
     return cfg
 
-  # 3. Handle DAGs (Shared Objects)
+  # 2. DAG Handling
   obj_id = id(cfg)
   count = ctx.ref_counts[obj_id]
-
-  # Track the ID if we are defining a shared object for the first time
-  current_id: Optional[str] = None
+  current_id: str | None = None
 
   if count > 1:
     existing_id = ctx.get_ref(obj_id)
     if existing_id:
-      # We have already defined this object. Return a reference.
       return {"_ref_": existing_id}
-
-    # First time seeing this shared object. Assign and capture the ID.
     current_id = ctx.assign_id(obj_id)
 
-  # 4. Resolve Target
+  # 3. Resolve Target
   fn_or_cls = cfg.__fn_or_cls__
   module = fn_or_cls.__module__
   qualname = fn_or_cls.__qualname__
-
   target_path = (
     f"{module}.{qualname}" if module not in ("builtins", "__main__") else qualname
   )
   if module == "__main__":
     target_path = f"__main__.{qualname}"
 
-  output: Dict[str, Any] = {"_target_": target_path}
-
-  # Add _id_ ONLY if we captured one (meaning it's shared and this is the definition)
+  output: dict[str, Any] = {"_target_": target_path}
   if current_id is not None:
     output["_id_"] = current_id
 
-  # 5. Extract Arguments
+  # 4. Serialize Args (Safeguarded)
   all_args = cfg.__arguments__
   try:
     sig = inspect.signature(fn_or_cls)
@@ -119,23 +122,50 @@ def _serialize_recursive(cfg: Any, ctx: SerializationContext) -> Any:
 
     for name, param in sig.parameters.items():
       val = None
+      has_value = False
 
+      # Check Explicit
       if param.kind == inspect.Parameter.POSITIONAL_ONLY:
         if pos_index in all_args:
-          val = _serialize_recursive(all_args[pos_index], ctx)
-          pos_args.append(val)
+          val = all_args[pos_index]
+          has_value = True
+      elif name in all_args:
+        val = all_args[name]
+        has_value = True
+
+      # Check Defaults
+      if not has_value and ctx.include_defaults:
+        if param.default is not inspect.Parameter.empty:
+          val = param.default
+          has_value = True
+
+      if has_value:
+        serialized_val = _serialize_recursive(val, ctx)
+
+        if param.kind == inspect.Parameter.POSITIONAL_ONLY:
+          # [SAFEGUARD]: Contiguity Check
+          # If we have collected N args so far (len=N), the current arg MUST be at index N.
+          # If current index > len, we skipped a previous slot. Stop appending.
+          if pos_index == len(pos_args):
+            pos_args.append(serialized_val)
+        else:
+          kw_args[name] = serialized_val
+
+      # Increment index for next loop iteration
+      if param.kind == inspect.Parameter.POSITIONAL_ONLY:
         pos_index += 1
-      else:
-        if name in all_args:
-          val = _serialize_recursive(all_args[name], ctx)
-          kw_args[name] = val
 
     if pos_args:
       output["_args_"] = pos_args
     output.update(kw_args)
 
   except (ValueError, TypeError):
-    # Fallback
     output.update({str(k): _serialize_recursive(v, ctx) for k, v in all_args.items()})
 
   return output
+
+
+def dump_yaml(cfg: Any, include_defaults: bool = False) -> str:
+  """Converts a Config object to a YAML string."""
+  data = config_to_dict(cfg, include_defaults=include_defaults)
+  return yaml.dump(data, sort_keys=False, default_flow_style=None)

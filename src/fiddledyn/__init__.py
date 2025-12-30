@@ -1,6 +1,6 @@
 from .cli import parse_cli
 from .core import Backend
-from .io import dump_yaml, load_yaml
-from .serializer import config_to_dict
+from .parser import dict_to_config
+from .serializer import config_to_dict, dump_yaml  # <--- Export dump_yaml
 
-__all__ = ["parse_cli", "load_yaml", "dump_yaml", "config_to_dict", "Backend"]
+__all__ = ["Backend", "dict_to_config", "config_to_dict", "dump_yaml", "parse_cli"]
