@@ -2,17 +2,19 @@
 
 **Dynamic, Structure-Aware Configuration for [Fiddle](https://github.com/google/fiddle) and [NeMo Run](https://github.com/NVIDIA/nemo_run).**
 
-`fiddledyn` is a robust configuration parser that unifies CLI arguments, YAML files, and Python objects into a single, flexible graph. It extends standard Fiddle/NeMo functionality with deep structural overrides, DAG (Directed Acyclic Graph) support across files, and lazy reference resolution.
+`fiddledyn` is a robust configuration parser that unifies CLI arguments, YAML files, and Python objects into a single, flexible graph. It extends standard Fiddle/NeMo functionality with deep structural overrides, DAG (Directed Acyclic Graph) support across files, lazy reference resolution, and seamless handling of raw class references.
 
 ## Features
 
 * **Structure-Aware CLI**: Drill deeply into Dictionaries, Lists, and Config objects using dot notation (e.g., `model.layers.0.hidden_dim=1024`).
 * **Global DAG Support**: Create shared object instances (diamonds/graphs) across different files and CLI arguments using `_id_` and `_ref_` with **lazy resolution** (order-agnostic).
+* **Class & Function References**: Pass raw classes or functions (instead of instantiating them) using the `_call_: False` flag.
 * **Unified Parsing**: Treat YAML files (`@file.yaml`), inline dictionaries (`"{...}"`), and primitives identically.
 * **Positional Argument Support**: Full support for `*args` and Positional-Only parameters via the `_args_` key.
+* **Smart Serialization**:
+    * **Safeguarded `_args_`**: Prevents data corruption by detecting gaps in positional arguments.
+    * **Verbose Mode**: Option to merge default values from function signatures into the output YAML.
 * **Backend Agnostic**: Switch seamlessly between `nemo_run` (default) and `fiddle` objects.
-* **Round-Trip Serialization**: Deeply serialize Config graphs back to YAML, preserving arguments and structure.
-
 
 ## Quick Start
 
@@ -31,7 +33,8 @@ if __name__ == "__main__":
     print(instance)
     
     # 3. Save reproducibility report
-    dyn.dump_yaml(cfg, "experiment_config.yaml")
+    # include_defaults=True merges signature defaults into the YAML
+    dyn.dump_yaml(cfg, "experiment_config.yaml", include_defaults=True)
 ```
 
 ### 2. Run with Powerful Overrides
@@ -94,7 +97,18 @@ python main.py \
   backbone=@backbone.yaml
 ```
 
-### 2. Positional Arguments (`_args_`)
+### 2. Class References (`_call_: False`)
+Sometimes you need to pass a class type (e.g., `torch.optim.Adam`) rather than an instance or configuration.
+
+```yaml
+_target_: my_lib.Trainer
+# _call_: False tells the parser to return the class object, not build it.
+optimizer_cls:
+  _target_: torch.optim.Adam
+  _call_: False
+```
+
+### 3. Positional Arguments (`_args_`)
 For functions requiring positional arguments (or `*args`), use the `_args_` list.
 
 ```yaml
@@ -103,7 +117,7 @@ _args_: [10, 20]  # Passed as *args (10, 20)
 bias: True        # Passed as **kwargs
 ```
 
-### 3. Backend Switching
+### 4. Backend Switching
 By default, `fiddledyn` uses `nemo_run` (specifically `nemo_run.Config(..., bind_args=False)`). To use pure `fiddle` objects:
 
 ```python
@@ -122,9 +136,10 @@ Parses `sys.argv`.
 Loads a YAML file and converts it to a Config graph.
 * **ctx:** A `ParserContext` containing the registry and backend settings.
 
-### `dump_yaml(obj, path=None)`
+### `dump_yaml(obj, path=None, include_defaults=False)`
 Serializes a Config object back to YAML.
-* Automatically reconstructs `_args_` for functions with `*args` or Positional-Only parameters (`/`) by inspecting signatures.
+* **include_defaults:** If `True`, merges default values from function signatures into the output.
+* **Safe Serialization:** Automatically guards against positional argument shifting.
 
 ## Directory Structure
 

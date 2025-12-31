@@ -20,6 +20,9 @@ class TestYamlDefaults(unittest.TestCase):
     cfg = run.Config(trainer_conf, epochs=50)
     yaml_str = dyn.dump_yaml(cfg, include_defaults=False)
 
+    # Fix: Assert strictly that we got a string back to satisfy Pyright
+    assert yaml_str is not None
+
     print(f"\n--- Sparse YAML ---\n{yaml_str}")
 
     # 'epochs' should be there (explicit)
@@ -31,6 +34,9 @@ class TestYamlDefaults(unittest.TestCase):
     """Test verbose behavior (defaults included)."""
     cfg = run.Config(trainer_conf, epochs=50)
     yaml_str = dyn.dump_yaml(cfg, include_defaults=True)
+
+    # Fix: Assert strictly that we got a string back
+    assert yaml_str is not None
 
     print(f"\n--- Verbose YAML ---\n{yaml_str}")
 

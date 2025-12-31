@@ -1,5 +1,5 @@
-# src/fiddledyn/cli.py
 import sys
+import typing as tp
 
 import fiddle as fdl
 import nemo_run as run
@@ -11,7 +11,7 @@ from .parser import dict_to_config
 from .resolver import resolve_placeholders
 
 
-def _set_nested_value(root, path_str, value):
+def _set_nested_value(root: tp.Any, path_str: str, value: tp.Any) -> None:
   parts = path_str.split(".")
   current = root
 
@@ -20,23 +20,18 @@ def _set_nested_value(root, path_str, value):
     if isinstance(current, list):
       try:
         idx = int(part)
-        # Auto-expand list with None if index is out of bounds
         while len(current) <= idx:
           current.append(None)
 
-        # Check if we are drilling into a 'None' hole
         if current[idx] is None:
-          # We need to initialize the hole based on the *next* part
           next_part = parts[i + 1]
           try:
             int(next_part)
-            current[idx] = []  # Next part is int -> List
+            current[idx] = []
           except ValueError:
-            current[idx] = {}  # Next part is str -> Dict
+            current[idx] = {}
 
-        # Move pointer down
         current = current[idx]
-
       except (ValueError, IndexError) as e:
         raise IndexError(
           f"Invalid list index '{part}' at '{'.'.join(parts[: i + 1])}'"
@@ -56,11 +51,8 @@ def _set_nested_value(root, path_str, value):
     # --- CASE C: Config Object ---
     elif isinstance(current, (run.Config, run.Partial, fdl.Config, fdl.Partial)):
       try:
-        # Attempt to retrieve existing value
         current = getattr(current, part)
       except (AttributeError, ValueError):
-        # ValueError catches Fiddle's default_factory complaint
-        # We auto-initialize the missing branch
         next_part = parts[i + 1]
         try:
           int(next_part)
@@ -86,9 +78,9 @@ def _set_nested_value(root, path_str, value):
     setattr(current, last, value)
 
 
-def parse_cli(backend: str = "nemo"):
+def parse_cli(backend: str = "nemo") -> dict[str, tp.Any] | tp.Any:
   args = sys.argv[1:]
-  root_config = {}
+  root_config: dict[str, tp.Any] | tp.Any = {}
   use_backend = Backend(backend.lower())
   ctx = ParserContext(backend=use_backend)
 
@@ -105,14 +97,12 @@ def parse_cli(backend: str = "nemo"):
         raise ValueError("-f requires filename")
       filename = args[i + 1].lstrip("@")
 
-      # FIX: Clear memo before new parse to prevent ID collisions
       ctx.memo.clear()
       root_config = load_yaml(filename, ctx)
       skip_next = True
     elif arg.startswith("--factory="):
       filename = arg.split("=", 1)[1].lstrip("@")
 
-      # FIX: Clear memo
       ctx.memo.clear()
       root_config = load_yaml(filename, ctx)
     else:
@@ -124,18 +114,18 @@ def parse_cli(backend: str = "nemo"):
       continue
     key, raw_val = arg.split("=", 1)
 
-    # FIX: Clear memo before parsing this new argument value
     ctx.memo.clear()
 
     if raw_val.startswith("@"):
       val = load_yaml(raw_val[1:], ctx)
     else:
       raw_obj = yaml.safe_load(raw_val)
-      val = dict_to_config(raw_obj, ctx)
+      # Pass ctx explicitly to dict_to_config
+      val = dict_to_config(raw_obj, ctx=ctx)
 
     _set_nested_value(root_config, key, val)
 
-  # 3. Resolve (Registry must persist, so we don't clear it)
+  # 3. Resolve
   resolve_placeholders(root_config, ctx.registry)
 
   return root_config

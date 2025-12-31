@@ -1,21 +1,22 @@
 import importlib
+import pydoc
 import typing as tp
-from collections.abc import Callable
 
 
-def resolve_target(target_str: str) -> Callable[..., tp.Any]:
-  """Import class/function from string path (e.g., 'pkg.module.Class')."""
-  parts = target_str.split(".")
-  for i in range(len(parts), 0, -1):
-    module_path = ".".join(parts[:i])
-    try:
-      obj = importlib.import_module(module_path)
-      for part in parts[i:]:
-        obj = getattr(obj, part)
-      return tp.cast(Callable[..., tp.Any], obj)
-    except (ImportError, AttributeError):
-      continue
-  raise ImportError(f"Could not resolve target: {target_str}")
+def resolve_target(target: str) -> tp.Any:
+  """Resolves a dot-path string to a Python object."""
+  # Try pydoc first (standard)
+  obj = pydoc.locate(target)
+  if obj is not None:
+    return obj
+
+  # Fallback: importlib for modules or deeper paths
+  try:
+    module_path, name = target.rsplit(".", 1)
+    module = importlib.import_module(module_path)
+    return getattr(module, name)
+  except (ImportError, ValueError, AttributeError) as e:
+    raise ImportError(f"Could not resolve target: {target}") from e
 
 
 def get_target_name(fn_or_cls) -> str:
