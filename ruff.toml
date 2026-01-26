@@ -8,8 +8,10 @@ target-version = "py312"
 ignore = [
   # Zip without explicit strict -> more idomatic
   "B905",
-  # Function is too complex 
+  # Function is too complex
   "C901",
+  # Classes could be dataclasses - we use regular classes for testing config behavior
+  "B903",
 ]
 select = [
   "B9",
