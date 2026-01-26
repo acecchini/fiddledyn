@@ -80,6 +80,15 @@ def _serialize_recursive(cfg: Any, ctx: SerializationContext) -> Any:
     return [_serialize_recursive(x, ctx) for x in cfg]
   if isinstance(cfg, dict):
     return {k: _serialize_recursive(v, ctx) for k, v in cfg.items()}
+  if inspect.isfunction(cfg) or inspect.isbuiltin(cfg) or inspect.ismethod(cfg):
+    # For builtin functions and methods with module/name, store as a resolvable reference
+    if hasattr(cfg, '__module__') and hasattr(cfg, '__name__'):
+      # Store module path and function name so it can be resolved later
+      # return fdl.Config(f'{value.__module__}.{value.__name__}')
+      return {
+        "_target_": f"{cfg.__module__}.{cfg.__name__}",
+        "_call_": False
+      }
   if not isinstance(cfg, (run.Config, run.Partial, fdl.Config, fdl.Partial)):
     return cfg
 
