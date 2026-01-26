@@ -1,32 +1,59 @@
+default_install_hook_types: [pre-commit, pre-push, commit-msg]
+
 repos:
-  - repo: local
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
     hooks:
-      - id: ruff-format
-        name: ruff-format
-        entry: uv run ruff format --output-format=concise 
-        # Don't create a python environment; use the system shell
-        language: system
-        types: [python]
+    - id: trailing-whitespace
+    - id: end-of-file-fixer
+    - id: check-docstring-first
+    - id: check-yaml
+    - id: check-executables-have-shebangs
+    - id: check-toml
+    - id: debug-statements
 
+  - repo: https://github.com/tsvikas/sync-with-uv
+    rev: v0.5.0
+    hooks:
+      - id: sync-with-uv
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.14.10 # overwritten by `sync-with-uv` hook
+    hooks:
       - id: ruff-check
-        name: ruff-check
-        entry: uv run ruff check --fix --output-format=concise 
-        language: system
-        types: [python]
+        args: [ --fix, --output-format=concise ]
+      - id: ruff-format
+        args: [ --output-format=concise ]
 
-      - id: pyright
-        name: pyright
-        entry: uv run pyright
-        language: system
-        types: [python]
-        # Read the entire repo not just the staged files
-        pass_filenames: false
+  - repo: https://github.com/codespell-project/codespell
+    rev: v2.4.1 # overwritten by `sync-with-uv` hook
+    hooks:
+    - id: codespell
+      stages: [pre-commit, commit-msg]
 
-      #- id: pytest
-      #  name: pytest
-      #  entry: uv run pytest -o console_output_style=count
-      #  language: system
-      #  types: [python]
-      #  pass_filenames: false 
-      #  # Only run this when pushing (git push), not committing
-      #  stages: [pre-push]
+  - repo: https://github.com/RobertCraigie/pyright-python
+    rev: v1.1.351 # overwritten by `sync-with-uv` hook
+    hooks:
+    - id: pyright
+      stages: [pre-push]
+      pass_filenames: false
+
+#TODO: should use pytest pre-commit official hooks
+# Uncomment the following to enable pytest runs on git push
+# - id: pytest
+#   name: pytest
+#   entry: >
+#     srun
+#     --job-name=ci-tests
+#     --partition=priority
+#     --ntasks=1
+#     --nodes=1
+#     --gres=gpu:2
+#     --cpus-per-gpu=12
+#     --mem-per-cpu=16G
+#     uv run pytest -n 2 -o console_output_style=count
+#   language: system
+#   types: [python]
+#   pass_filenames: false
+#   # Only run this when pushing (git push), not committing
+#   stages: [pre-push]
