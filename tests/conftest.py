@@ -1,0 +1,187 @@
+"""Shared fixtures and sample classes for FiddleDyn tests.
+
+This module provides:
+- Sample classes for testing configuration parsing/serialization
+- Pytest fixtures for common test scenarios
+"""
+
+from pathlib import Path
+from typing import Any
+
+import nemo_run as run
+import pytest
+
+from fiddledyn import Backend, ParserContext
+
+# =============================================================================
+# Sample Classes - Simple
+# =============================================================================
+
+
+class SimpleClass:
+  """Basic class with required and optional parameters."""
+
+  def __init__(self, x: int, y: str = "default") -> None:
+    self.x = x
+    self.y = y
+
+
+class NestedClass:
+  """Class with a nested configuration parameter."""
+
+  def __init__(self, child: Any, name: str = "parent") -> None:
+    self.child = child
+    self.name = name
+
+
+# =============================================================================
+# Sample Classes - Positional Arguments
+# =============================================================================
+
+
+class PositionalArgs:
+  """Class with positional-only arguments."""
+
+  def __init__(self, a: int, b: int, /, c: int = 0) -> None:
+    self.a = a
+    self.b = b
+    self.c = c
+
+
+class MixedArgs:
+  """Class with positional-only, regular, and keyword-only arguments."""
+
+  def __init__(
+    self, pos: int, /, regular: str = "default", *, kw_only: float = 1.0
+  ) -> None:
+    self.pos = pos
+    self.regular = regular
+    self.kw_only = kw_only
+
+
+# =============================================================================
+# Sample Classes - ML-Style (Encoder/Decoder/Model pattern)
+# =============================================================================
+
+
+class Encoder:
+  """Encoder with vocabulary and embedding settings."""
+
+  def __init__(
+    self, vocab_size: int = 32000, hidden_dim: int = 256, num_layers: int = 4
+  ) -> None:
+    self.vocab_size = vocab_size
+    self.hidden_dim = hidden_dim
+    self.num_layers = num_layers
+
+
+class Decoder:
+  """Decoder with vocabulary and hidden dimension."""
+
+  def __init__(self, vocab_size: int = 32000, hidden_dim: int = 256) -> None:
+    self.vocab_size = vocab_size
+    self.hidden_dim = hidden_dim
+
+
+class Model:
+  """Model combining encoder and decoder."""
+
+  def __init__(
+    self, encoder: Any, decoder: Any | None = None, dropout: float = 0.1
+  ) -> None:
+    self.encoder = encoder
+    self.decoder = decoder
+    self.dropout = dropout
+
+
+class Optimizer:
+  """Optimizer with learning rate and weight decay."""
+
+  def __init__(self, lr: float = 0.001, weight_decay: float = 0.0) -> None:
+    self.lr = lr
+    self.weight_decay = weight_decay
+
+
+class Trainer:
+  """Trainer combining model and optimizer."""
+
+  def __init__(self, model: Any, optimizer: Any, max_epochs: int = 10) -> None:
+    self.model = model
+    self.optimizer = optimizer
+    self.max_epochs = max_epochs
+
+
+# =============================================================================
+# Sample Classes - Factory Pattern (for _call_: false)
+# =============================================================================
+
+
+class Factory:
+  """Factory that takes a class reference as parameter."""
+
+  def __init__(self, cls: type = Encoder, config: dict | None = None) -> None:
+    self.cls = cls
+    self.config = config
+
+
+class Pipeline:
+  """Pipeline with positional stage config."""
+
+  def __init__(self, stage: Any, /, name: str = "pipeline") -> None:
+    self.stage = stage
+    self.name = name
+
+
+# =============================================================================
+# Fixtures
+# =============================================================================
+
+
+@pytest.fixture
+def fixtures_dir() -> Path:
+  """Path to the test fixtures directory."""
+  return Path(__file__).parent / "fixtures"
+
+
+@pytest.fixture
+def nemo_ctx() -> ParserContext:
+  """Fresh ParserContext with NEMO backend."""
+  return ParserContext(backend=Backend.NEMO)
+
+
+@pytest.fixture
+def fiddle_ctx() -> ParserContext:
+  """Fresh ParserContext with FIDDLE backend."""
+  return ParserContext(backend=Backend.FIDDLE)
+
+
+@pytest.fixture
+def simple_config() -> run.Config[SimpleClass]:
+  """Simple NeMo Config for basic tests."""
+  return run.Config(SimpleClass, x=42, y="test")
+
+
+@pytest.fixture
+def nested_config() -> run.Config[NestedClass]:
+  """Nested NeMo Config for hierarchy tests."""
+  child = run.Config(SimpleClass, x=1, y="child")
+  return run.Config(NestedClass, child=child, name="parent")
+
+
+@pytest.fixture
+def dag_config() -> run.Config[NestedClass]:
+  """Config with shared reference (DAG structure)."""
+  shared = run.Config(SimpleClass, x=99, y="shared")
+  p1 = run.Config(NestedClass, child=shared, name="p1")
+  p2 = run.Config(NestedClass, child=shared, name="p2")
+  return run.Config(NestedClass, child=[p1, p2], name="root")
+
+
+@pytest.fixture
+def trainer_config() -> run.Config[Trainer]:
+  """Complex trainer config for integration tests."""
+  encoder = run.Config(Encoder, vocab_size=50000, hidden_dim=512)
+  decoder = run.Config(Decoder, vocab_size=50000, hidden_dim=512)
+  model = run.Config(Model, encoder=encoder, decoder=decoder)
+  optimizer = run.Config(Optimizer, lr=0.0001)
+  return run.Config(Trainer, model=model, optimizer=optimizer, max_epochs=100)

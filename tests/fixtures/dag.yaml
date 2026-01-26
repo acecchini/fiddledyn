@@ -1,0 +1,15 @@
+# DAG with shared references (_id_ and _ref_)
+shared_encoder:
+  _target_: tests.conftest.Encoder
+  _id_: enc
+  vocab_size: 50000
+
+model1:
+  _target_: tests.conftest.Model
+  encoder:
+    _ref_: enc
+
+model2:
+  _target_: tests.conftest.Model
+  encoder:
+    _ref_: enc

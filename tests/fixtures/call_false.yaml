@@ -1,0 +1,7 @@
+# Raw class reference (_call_: false)
+_target_: tests.conftest.Factory
+cls:
+  _target_: tests.conftest.Encoder
+  _call_: false
+config:
+  key: value

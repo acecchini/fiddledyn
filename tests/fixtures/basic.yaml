@@ -1,0 +1,4 @@
+# Basic configuration with _target_
+_target_: tests.conftest.SimpleClass
+x: 42
+y: test

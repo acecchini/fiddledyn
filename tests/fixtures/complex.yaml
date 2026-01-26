@@ -1,0 +1,33 @@
+# Complex configuration combining all features
+shared_optimizer:
+  _target_: tests.conftest.Optimizer
+  _id_: opt
+  lr: 0.0001
+
+trainer:
+  _target_: tests.conftest.Trainer
+  model:
+    _target_: tests.conftest.Model
+    encoder:
+      _target_: tests.conftest.Encoder
+      vocab_size: 100000
+      hidden_dim: 1024
+    decoder:
+      _target_: tests.conftest.Decoder
+      _partial_: true
+      vocab_size: 100000
+  optimizer:
+    _ref_: opt
+  max_epochs: 50
+
+factory:
+  _target_: tests.conftest.Factory
+  cls:
+    _target_: tests.conftest.Model
+    _call_: false
+
+pipeline:
+  _target_: tests.conftest.Pipeline
+  _args_:
+    - _ref_: opt
+  name: main

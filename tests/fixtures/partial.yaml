@@ -1,0 +1,4 @@
+# Partial configuration (_partial_: true)
+_target_: tests.conftest.Optimizer
+_partial_: true
+lr: 0.001

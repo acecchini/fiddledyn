@@ -1,0 +1,10 @@
+# Nested configuration hierarchy
+_target_: tests.conftest.Model
+encoder:
+  _target_: tests.conftest.Encoder
+  vocab_size: 50000
+  hidden_dim: 512
+decoder:
+  _target_: tests.conftest.Decoder
+  vocab_size: 50000
+dropout: 0.2
