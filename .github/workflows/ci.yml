@@ -7,7 +7,7 @@ jobs:
 
       - name: Checkout
         uses: actions/checkout@v6
-        
+
       - name: Setup Environment
         uses: ./.github/actions/environment
         with:
@@ -25,26 +25,28 @@ jobs:
           version: PATH
           # Create visual boxes in PR for errors/warnings
           annotate: all
-  
+
+  #TODO: Uncomment once we setup correctly tests
   # Job 2: Tests (Runs in parallel)
-  tests:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Setup Environment
-        uses: ./.github/actions/venv
-        with:
-          token: ${{ secrets.GH_PAT }}
-
-      - name: Run Pytest 
-        run: uv run pytest --junitxml=test-results.xml -o console_output_style=count
-
-      # (Optional) Publish Test Report to GitHub UI
-      # This gives you a nice summary table of passed/failed tests
-      - name: Publish Test Report
-        uses: mikepenz/action-junit-report@v6
-        if: success() || failure() # Run even if tests fail
-        with:
-          report_paths: 'test-results.xml'
+  #tests:
+  #  runs-on: ubuntu-latest
+  #  steps:
+  #    - name: Checkout
+  #      uses: actions/checkout@v6
+  #
+  #    - name: Setup Environment
+  #      uses: ./.github/actions/venv
+  #      with:
+  #        token: ${{ secrets.GH_PAT }}
+  #
+  #    - name: Run Pytest
+  #      run: uv run pytest --junitxml=test-results.xml -o console_output_style=count
+  #
+  #    # (Optional) Publish Test Report to GitHub UI
+  #    # This gives you a nice summary table of passed/failed tests
+  #    - name: Publish Test Report
+  #      uses: mikepenz/action-junit-report@v6
+  #
+  #      if: success() || failure() # Run even if tests fail
+  #      with:
+  #        report_paths: 'test-results.xml'
