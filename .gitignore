@@ -8,6 +8,3 @@ wheels/
 
 # Virtual environments
 .venv
-
-set_gh_pat.sh
-set_pre_commit_hook.sh
