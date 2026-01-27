@@ -18,7 +18,7 @@ repos:
       - id: sync-with-uv
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.14.10 # overwritten by `sync-with-uv` hook
+    rev: v0.14.14 # overwritten by `sync-with-uv` hook
     hooks:
       - id: ruff-check
         args: [ --fix, --output-format=concise ]
