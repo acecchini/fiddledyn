@@ -39,7 +39,7 @@ class ConfigParser(BaseParser):
       512
   """
 
-  def __init__(self, backend: Backend = Backend.NEMO) -> None:
+  def __init__(self, backend: Backend = Backend.FIDDLE) -> None:
     """Initialize the parser.
 
     Args:
@@ -172,7 +172,7 @@ class ConfigParser(BaseParser):
 
 def dict_to_config(
   d: dict[str, Any] | Any,
-  backend: Backend = Backend.NEMO,
+  backend: Backend = Backend.FIDDLE,
   ctx: ParserContext | None = None,
 ) -> Any:
   """Convert a dictionary to a Config object.

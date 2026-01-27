@@ -43,17 +43,17 @@ class ParserContext(BaseContext):
       backend: The configuration backend (NEMO or FIDDLE).
 
   Example:
-      >>> ctx = ParserContext(backend=Backend.NEMO)
+      >>> ctx = ParserContext(backend=Backend.FIDDLE)
       >>> config1 = load_yaml("base.yaml", ctx)
       >>> config2 = load_yaml("override.yaml", ctx)  # Can reference config1's _id_s
       >>> resolve_placeholders(config2, ctx.registry)
   """
 
-  def __init__(self, backend: Backend = Backend.NEMO) -> None:
+  def __init__(self, backend: Backend = Backend.FIDDLE) -> None:
     """Initialize a parser context.
 
     Args:
-        backend: The configuration backend to use. Defaults to NEMO.
+        backend: The configuration backend to use. Defaults to FIDDLE.
     """
     self.memo: dict[str, Any] = {}
     self.registry: dict[str, Any] = {}

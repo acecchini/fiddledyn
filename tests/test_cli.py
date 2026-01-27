@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
+import fiddle as fdl
 import nemo_run as run
 import pytest
 
@@ -37,21 +38,26 @@ class TestSetNestedValue:
     assert len(data) == 3
     assert data[2] == "value"
 
-  def test_set_in_config(self) -> None:
+  def test_set_in_fiddle_config(self) -> None:
+    config = fdl.Config(SimpleClass, x=1)
+    _set_nested_value(config, "x", 42)
+    assert config.x == 42
+
+  def test_set_in_nemo_config(self) -> None:
     config = run.Config(SimpleClass, x=1)
     _set_nested_value(config, "x", 42)
     assert config.x == 42
 
 
 class TestParseCli:
-  """Tests for parse_cli function."""
+  """Tests for parse_cli function (default Fiddle backend)."""
 
   def test_factory_flag_short(self, fixtures_dir: Path) -> None:
     path = str(fixtures_dir / "basic.yaml")
     with patch.object(sys, "argv", ["prog", "-f", path]):
       result = parse_cli()
 
-    assert isinstance(result, run.Config)
+    assert isinstance(result, fdl.Config)
     assert result.__fn_or_cls__ == SimpleClass
     assert result.x == 42
 
@@ -60,7 +66,7 @@ class TestParseCli:
     with patch.object(sys, "argv", ["prog", f"--factory={path}"]):
       result = parse_cli()
 
-    assert isinstance(result, run.Config)
+    assert isinstance(result, fdl.Config)
     assert result.x == 42
 
   def test_scalar_override(self, fixtures_dir: Path) -> None:
@@ -68,7 +74,7 @@ class TestParseCli:
     with patch.object(sys, "argv", ["prog", "-f", path, "x=999"]):
       result = parse_cli()
 
-    assert isinstance(result, run.Config)
+    assert isinstance(result, fdl.Config)
     assert result.x == 999
 
   def test_nested_override(self, fixtures_dir: Path) -> None:
@@ -76,7 +82,7 @@ class TestParseCli:
     with patch.object(sys, "argv", ["prog", "-f", path, "encoder.vocab_size=123"]):
       result = parse_cli()
 
-    assert isinstance(result, run.Config)
+    assert isinstance(result, fdl.Config)
     assert result.encoder.vocab_size == 123
 
   def test_as_dict_returns_dict(self, fixtures_dir: Path) -> None:
@@ -88,14 +94,12 @@ class TestParseCli:
     assert result["_target_"] == "tests.conftest.SimpleClass"
     assert result["x"] == 42
 
-  def test_fiddle_backend(self, fixtures_dir: Path) -> None:
-    import fiddle as fdl
-
+  def test_nemo_backend(self, fixtures_dir: Path) -> None:
     path = str(fixtures_dir / "basic.yaml")
     with patch.object(sys, "argv", ["prog", "-f", path]):
-      result = parse_cli(backend="fiddle")
+      result = parse_cli(backend="nemo")
 
-    assert isinstance(result, fdl.Config)
+    assert isinstance(result, run.Config)
 
   def test_missing_factory_filename_raises(self) -> None:
     with patch.object(sys, "argv", ["prog", "-f"]):
@@ -128,7 +132,7 @@ hidden_dim: 128
       result = parse_cli()
 
     # encoder should be replaced with the loaded Config
-    assert isinstance(result, run.Config)
+    assert isinstance(result, fdl.Config)
     assert result.encoder.vocab_size == 999
     assert result.encoder.hidden_dim == 128
 
@@ -141,7 +145,7 @@ hidden_dim: 128
     with patch.object(sys, "argv", ["prog", "-f", base_path, f"y=@{override_file}"]):
       result = parse_cli()
 
-    assert isinstance(result, run.Config)
+    assert isinstance(result, fdl.Config)
     assert result.y == "new_value"
 
   def test_file_override_as_dict(self, fixtures_dir: Path, tmp_path: Path) -> None:

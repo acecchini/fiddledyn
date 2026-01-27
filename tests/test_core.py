@@ -21,9 +21,13 @@ class TestParserContext:
 
   def test_default_backend(self) -> None:
     ctx = ParserContext()
+    assert ctx.backend == Backend.FIDDLE
+
+  def test_explicit_nemo_backend(self) -> None:
+    ctx = ParserContext(backend=Backend.NEMO)
     assert ctx.backend == Backend.NEMO
 
-  def test_explicit_backend(self) -> None:
+  def test_explicit_fiddle_backend(self) -> None:
     ctx = ParserContext(backend=Backend.FIDDLE)
     assert ctx.backend == Backend.FIDDLE
 

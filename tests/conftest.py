@@ -8,7 +8,7 @@ This module provides:
 from pathlib import Path
 from typing import Any
 
-import nemo_run as run
+import fiddle as fdl
 import pytest
 
 from fiddledyn import Backend, ParserContext
@@ -156,32 +156,32 @@ def fiddle_ctx() -> ParserContext:
 
 
 @pytest.fixture
-def simple_config() -> run.Config[SimpleClass]:
-  """Simple NeMo Config for basic tests."""
-  return run.Config(SimpleClass, x=42, y="test")
+def simple_config() -> fdl.Config[SimpleClass]:
+  """Simple Fiddle Config for basic tests."""
+  return fdl.Config(SimpleClass, x=42, y="test")
 
 
 @pytest.fixture
-def nested_config() -> run.Config[NestedClass]:
-  """Nested NeMo Config for hierarchy tests."""
-  child = run.Config(SimpleClass, x=1, y="child")
-  return run.Config(NestedClass, child=child, name="parent")
+def nested_config() -> fdl.Config[NestedClass]:
+  """Nested Fiddle Config for hierarchy tests."""
+  child = fdl.Config(SimpleClass, x=1, y="child")
+  return fdl.Config(NestedClass, child=child, name="parent")
 
 
 @pytest.fixture
-def dag_config() -> run.Config[NestedClass]:
+def dag_config() -> fdl.Config[NestedClass]:
   """Config with shared reference (DAG structure)."""
-  shared = run.Config(SimpleClass, x=99, y="shared")
-  p1 = run.Config(NestedClass, child=shared, name="p1")
-  p2 = run.Config(NestedClass, child=shared, name="p2")
-  return run.Config(NestedClass, child=[p1, p2], name="root")
+  shared = fdl.Config(SimpleClass, x=99, y="shared")
+  p1 = fdl.Config(NestedClass, child=shared, name="p1")
+  p2 = fdl.Config(NestedClass, child=shared, name="p2")
+  return fdl.Config(NestedClass, child=[p1, p2], name="root")
 
 
 @pytest.fixture
-def trainer_config() -> run.Config[Trainer]:
+def trainer_config() -> fdl.Config[Trainer]:
   """Complex trainer config for integration tests."""
-  encoder = run.Config(Encoder, vocab_size=50000, hidden_dim=512)
-  decoder = run.Config(Decoder, vocab_size=50000, hidden_dim=512)
-  model = run.Config(Model, encoder=encoder, decoder=decoder)
-  optimizer = run.Config(Optimizer, lr=0.0001)
-  return run.Config(Trainer, model=model, optimizer=optimizer, max_epochs=100)
+  encoder = fdl.Config(Encoder, vocab_size=50000, hidden_dim=512)
+  decoder = fdl.Config(Decoder, vocab_size=50000, hidden_dim=512)
+  model = fdl.Config(Model, encoder=encoder, decoder=decoder)
+  optimizer = fdl.Config(Optimizer, lr=0.0001)
+  return fdl.Config(Trainer, model=model, optimizer=optimizer, max_epochs=100)

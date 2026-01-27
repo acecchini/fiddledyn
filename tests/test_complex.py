@@ -28,7 +28,7 @@ from .conftest import Decoder, Encoder, Factory, Model, Optimizer, Pipeline, Tra
 
 
 class TestPartialWithReferences:
-  """Tests for _partial_ combined with _id_/_ref_."""
+  """Tests for _partial_ combined with _id_/_ref_ (default Fiddle backend)."""
 
   def test_partial_with_shared_reference(self) -> None:
     """Partial config referencing a shared object."""
@@ -54,20 +54,20 @@ class TestPartialWithReferences:
     result = dict_to_config(data, ctx=ctx)
     resolve_placeholders(result, ctx.registry)
 
-    assert isinstance(result["opt1"], run.Partial)
+    assert isinstance(result["opt1"], fdl.Partial)
     assert result["trainer"].optimizer is result["opt1"]
 
   def test_partial_serialization_with_dag(self) -> None:
     """Serialize and restore partial with DAG structure."""
-    shared_opt = run.Partial(Optimizer, lr=0.01)
-    t1 = run.Config(
+    shared_opt = fdl.Partial(Optimizer, lr=0.01)
+    t1 = fdl.Config(
       Trainer,
-      model=run.Config(Model, encoder=run.Config(Encoder)),
+      model=fdl.Config(Model, encoder=fdl.Config(Encoder)),
       optimizer=shared_opt,
     )
-    t2 = run.Config(
+    t2 = fdl.Config(
       Trainer,
-      model=run.Config(Model, encoder=run.Config(Encoder)),
+      model=fdl.Config(Model, encoder=fdl.Config(Encoder)),
       optimizer=shared_opt,
     )
     data = {"t1": t1, "t2": t2}
@@ -86,7 +86,7 @@ class TestPartialWithReferences:
     restored = dict_to_config(as_dict, ctx=ctx)
     resolve_placeholders(restored, ctx.registry)
 
-    assert isinstance(restored["t1"].optimizer, run.Partial)
+    assert isinstance(restored["t1"].optimizer, fdl.Partial)
     assert restored["t1"].optimizer is restored["t2"].optimizer
 
 
@@ -115,8 +115,8 @@ class TestCallFalseWithReferences:
 
   def test_call_false_serialization_with_dag(self) -> None:
     """Serialize class references with DAG structure."""
-    f1 = run.Config(Factory, cls=Model)
-    f2 = run.Config(Factory, cls=Model)
+    f1 = fdl.Config(Factory, cls=Model)
+    f2 = fdl.Config(Factory, cls=Model)
     data = {"f1": f1, "f2": f2}
 
     as_dict = config_to_dict(data)
@@ -163,9 +163,9 @@ class TestArgsWithReferences:
 
   def test_args_serialization_with_dag(self) -> None:
     """Serialize positional args with shared reference."""
-    shared = run.Config(Encoder, vocab_size=1000)
-    p1 = run.Config(Pipeline, shared, name="p1")
-    p2 = run.Config(Pipeline, shared, name="p2")
+    shared = fdl.Config(Encoder, vocab_size=1000)
+    p1 = fdl.Config(Pipeline, shared, name="p1")
+    p2 = fdl.Config(Pipeline, shared, name="p2")
     data = {"p1": p1, "p2": p2, "shared": shared}
 
     as_dict = config_to_dict(data)
@@ -232,7 +232,7 @@ class TestAllFeaturesCombined:
 
     # Verify all features work
     assert result["shared_encoder"].vocab_size == 50000
-    assert isinstance(result["partial_optimizer"], run.Partial)
+    assert isinstance(result["partial_optimizer"], fdl.Partial)
     assert result["model_class"] is Model
     assert result["factory"].cls is Model
     assert (
@@ -244,14 +244,14 @@ class TestAllFeaturesCombined:
   def test_all_features_roundtrip(self) -> None:
     """Round-trip with all features."""
     # Build complex config
-    shared_enc = run.Config(Encoder, vocab_size=10000)
-    partial_opt = run.Partial(Optimizer, lr=0.01)
-    factory = run.Config(Factory, cls=Decoder)
-    pipeline = run.Config(Pipeline, shared_enc, name="test")
-    model = run.Config(
-      Model, encoder=shared_enc, decoder=run.Partial(Decoder, vocab_size=10000)
+    shared_enc = fdl.Config(Encoder, vocab_size=10000)
+    partial_opt = fdl.Partial(Optimizer, lr=0.01)
+    factory = fdl.Config(Factory, cls=Decoder)
+    pipeline = fdl.Config(Pipeline, shared_enc, name="test")
+    model = fdl.Config(
+      Model, encoder=shared_enc, decoder=fdl.Partial(Decoder, vocab_size=10000)
     )
-    trainer = run.Config(Trainer, model=model, optimizer=partial_opt)
+    trainer = fdl.Config(Trainer, model=model, optimizer=partial_opt)
 
     data = {
       "shared_enc": shared_enc,
@@ -277,8 +277,8 @@ class TestAllFeaturesCombined:
 
     # Verify structure
     assert restored["factory"].cls is Decoder
-    assert isinstance(restored["partial_opt"], run.Partial)
-    assert isinstance(restored["trainer"].model.decoder, run.Partial)
+    assert isinstance(restored["partial_opt"], fdl.Partial)
+    assert isinstance(restored["trainer"].model.decoder, fdl.Partial)
 
   def test_complex_yaml_roundtrip(self, fixtures_dir: Path, tmp_path: Path) -> None:
     """Load complex.yaml, serialize, and restore."""
@@ -289,7 +289,7 @@ class TestAllFeaturesCombined:
     # Verify original structure
     assert original["trainer"].optimizer is original["shared_optimizer"]
     assert original["factory"].cls is Model
-    assert isinstance(original["trainer"].model.decoder, run.Partial)
+    assert isinstance(original["trainer"].model.decoder, fdl.Partial)
 
     # Serialize to YAML
     output = tmp_path / "complex_output.yaml"
@@ -310,7 +310,7 @@ class TestIncludeDefaultsComplex:
 
   def test_include_defaults_with_partial(self) -> None:
     """Include defaults for partial configs."""
-    partial = run.Partial(Optimizer)  # Uses all defaults
+    partial = fdl.Partial(Optimizer)  # Uses all defaults
     as_dict = config_to_dict(partial, include_defaults=True)
 
     assert as_dict["_partial_"] is True
@@ -319,7 +319,7 @@ class TestIncludeDefaultsComplex:
 
   def test_include_defaults_with_call_false(self) -> None:
     """Include defaults for class references in factory."""
-    factory = run.Config(Factory)  # cls defaults to Encoder
+    factory = fdl.Config(Factory)  # cls defaults to Encoder
     as_dict = config_to_dict(factory, include_defaults=True)
 
     # cls should be expanded with _call_: false and Encoder's defaults
@@ -330,9 +330,9 @@ class TestIncludeDefaultsComplex:
 
   def test_include_defaults_with_dag(self) -> None:
     """Include defaults preserves DAG structure."""
-    shared = run.Config(Encoder, vocab_size=5000)
-    m1 = run.Config(Model, encoder=shared)
-    m2 = run.Config(Model, encoder=shared)
+    shared = fdl.Config(Encoder, vocab_size=5000)
+    m1 = fdl.Config(Model, encoder=shared)
+    m2 = fdl.Config(Model, encoder=shared)
     data = {"m1": m1, "m2": m2}
 
     as_dict = config_to_dict(data, include_defaults=True)
@@ -349,10 +349,10 @@ class TestIncludeDefaultsComplex:
 
   def test_include_defaults_complex_tree(self) -> None:
     """Include defaults with deep nesting."""
-    trainer = run.Config(
+    trainer = fdl.Config(
       Trainer,
-      model=run.Config(Model, encoder=run.Config(Encoder, vocab_size=1000)),
-      optimizer=run.Config(Optimizer),
+      model=fdl.Config(Model, encoder=fdl.Config(Encoder, vocab_size=1000)),
+      optimizer=fdl.Config(Optimizer),
     )
 
     as_dict = config_to_dict(trainer, include_defaults=True)
@@ -366,12 +366,12 @@ class TestIncludeDefaultsComplex:
     assert as_dict["optimizer"]["weight_decay"] == 0.0
 
 
-class TestFiddleBackendComplex:
-  """Tests for complex scenarios with Fiddle backend."""
+class TestNemoBackendComplex:
+  """Tests for complex scenarios with NeMo backend."""
 
-  def test_fiddle_all_features(self) -> None:
-    """Fiddle backend with all features."""
-    ctx = ParserContext(backend=Backend.FIDDLE)
+  def test_nemo_all_features(self) -> None:
+    """NeMo backend with all features."""
+    ctx = ParserContext(backend=Backend.NEMO)
     data = {
       "encoder": {"_target_": "tests.conftest.Encoder", "_id_": "enc"},
       "partial_opt": {
@@ -389,22 +389,22 @@ class TestFiddleBackendComplex:
     result = dict_to_config(data, ctx=ctx)
     resolve_placeholders(result, ctx.registry)
 
-    assert isinstance(result["encoder"], fdl.Config)
-    assert isinstance(result["partial_opt"], fdl.Partial)
+    assert isinstance(result["encoder"], run.Config)
+    assert isinstance(result["partial_opt"], run.Partial)
     assert result["factory"].cls is Model
     assert result["model"].encoder is result["encoder"]
 
-  def test_fiddle_roundtrip_complex(self) -> None:
-    """Fiddle round-trip with complex config."""
-    encoder = fdl.Config(Encoder, vocab_size=5000)
-    partial = fdl.Partial(Optimizer, lr=0.01)
-    factory = fdl.Config(Factory, cls=Model)
+  def test_nemo_roundtrip_complex(self) -> None:
+    """NeMo round-trip with complex config."""
+    encoder = run.Config(Encoder, vocab_size=5000)
+    partial = run.Partial(Optimizer, lr=0.01)
+    factory = run.Config(Factory, cls=Model)
     data = {"encoder": encoder, "partial": partial, "factory": factory}
 
     as_dict = config_to_dict(data)
-    ctx = ParserContext(backend=Backend.FIDDLE)
+    ctx = ParserContext(backend=Backend.NEMO)
     restored = dict_to_config(as_dict, ctx=ctx)
 
-    assert isinstance(restored["encoder"], fdl.Config)
-    assert isinstance(restored["partial"], fdl.Partial)
+    assert isinstance(restored["encoder"], run.Config)
+    assert isinstance(restored["partial"], run.Partial)
     assert restored["factory"].cls is Model

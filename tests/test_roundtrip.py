@@ -6,6 +6,7 @@ while maintaining semantic equivalence.
 
 from pathlib import Path
 
+import fiddle as fdl
 import nemo_run as run
 
 from fiddledyn import (
@@ -35,7 +36,7 @@ class TestDictRoundTrip:
   """Tests for dict_to_config -> config_to_dict -> dict_to_config."""
 
   def test_simple_roundtrip(self) -> None:
-    original = run.Config(SimpleClass, x=42, y="test")
+    original = fdl.Config(SimpleClass, x=42, y="test")
     as_dict = config_to_dict(original)
     restored = dict_to_config(as_dict)
 
@@ -43,8 +44,8 @@ class TestDictRoundTrip:
     assert restored.y == original.y
 
   def test_nested_roundtrip(self) -> None:
-    encoder = run.Config(Encoder, vocab_size=1000, hidden_dim=128)
-    original = run.Config(Model, encoder=encoder, dropout=0.2)
+    encoder = fdl.Config(Encoder, vocab_size=1000, hidden_dim=128)
+    original = fdl.Config(Model, encoder=encoder, dropout=0.2)
 
     as_dict = config_to_dict(original)
     restored = dict_to_config(as_dict)
@@ -54,15 +55,15 @@ class TestDictRoundTrip:
     assert restored.dropout == 0.2
 
   def test_partial_roundtrip(self) -> None:
-    original = run.Partial(Optimizer, lr=0.01)
+    original = fdl.Partial(Optimizer, lr=0.01)
     as_dict = config_to_dict(original)
     restored = dict_to_config(as_dict)
 
-    assert isinstance(restored, run.Partial)
+    assert isinstance(restored, fdl.Partial)
     assert restored.lr == original.lr
 
   def test_call_false_roundtrip(self) -> None:
-    original = run.Config(Factory, cls=Encoder)
+    original = fdl.Config(Factory, cls=Encoder)
     as_dict = config_to_dict(original)
 
     # Verify _call_: false is in dict
@@ -72,7 +73,7 @@ class TestDictRoundTrip:
     assert restored.cls is Encoder
 
   def test_positional_args_roundtrip(self) -> None:
-    original = run.Config(PositionalArgs, 10, 20, c=30)
+    original = fdl.Config(PositionalArgs, 10, 20, c=30)
     as_dict = config_to_dict(original)
 
     # Verify _args_ is preserved
@@ -86,9 +87,9 @@ class TestDictRoundTrip:
 
   def test_dag_roundtrip(self) -> None:
     # Shared encoder between two models
-    shared = run.Config(Encoder, vocab_size=5000)
-    m1 = run.Config(Model, encoder=shared)
-    m2 = run.Config(Model, encoder=shared)
+    shared = fdl.Config(Encoder, vocab_size=5000)
+    m1 = fdl.Config(Model, encoder=shared)
+    m2 = fdl.Config(Model, encoder=shared)
     data = {"m1": m1, "m2": m2}
 
     as_dict = config_to_dict(data)
@@ -112,54 +113,44 @@ class TestDictRoundTrip:
 class TestYamlRoundTrip:
   """Tests for load_yaml -> dump_yaml -> load_yaml."""
 
-  def test_basic_yaml_roundtrip(
-    self, fixtures_dir: Path, tmp_path: Path, nemo_ctx: ParserContext
-  ) -> None:
-    original = load_yaml(str(fixtures_dir / "basic.yaml"), nemo_ctx)
+  def test_basic_yaml_roundtrip(self, fixtures_dir: Path, tmp_path: Path) -> None:
+    original = load_yaml(str(fixtures_dir / "basic.yaml"))
 
     output = tmp_path / "output.yaml"
     dump_yaml(original, str(output))
 
-    ctx2 = ParserContext()
-    restored = load_yaml(str(output), ctx2)
+    restored = load_yaml(str(output))
 
     assert restored.x == original.x
     assert restored.y == original.y
 
-  def test_nested_yaml_roundtrip(
-    self, fixtures_dir: Path, tmp_path: Path, nemo_ctx: ParserContext
-  ) -> None:
-    original = load_yaml(str(fixtures_dir / "nested.yaml"), nemo_ctx)
+  def test_nested_yaml_roundtrip(self, fixtures_dir: Path, tmp_path: Path) -> None:
+    original = load_yaml(str(fixtures_dir / "nested.yaml"))
 
     output = tmp_path / "output.yaml"
     dump_yaml(original, str(output))
 
-    ctx2 = ParserContext()
-    restored = load_yaml(str(output), ctx2)
+    restored = load_yaml(str(output))
 
     assert restored.encoder.vocab_size == original.encoder.vocab_size
     assert restored.dropout == original.dropout
 
-  def test_partial_yaml_roundtrip(
-    self, fixtures_dir: Path, tmp_path: Path, nemo_ctx: ParserContext
-  ) -> None:
-    original = load_yaml(str(fixtures_dir / "partial.yaml"), nemo_ctx)
-    assert isinstance(original, run.Partial)
+  def test_partial_yaml_roundtrip(self, fixtures_dir: Path, tmp_path: Path) -> None:
+    original = load_yaml(str(fixtures_dir / "partial.yaml"))
+    assert isinstance(original, fdl.Partial)
 
     output = tmp_path / "output.yaml"
     dump_yaml(original, str(output))
 
-    ctx2 = ParserContext()
-    restored = load_yaml(str(output), ctx2)
+    restored = load_yaml(str(output))
 
-    assert isinstance(restored, run.Partial)
+    assert isinstance(restored, fdl.Partial)
     assert restored.lr == original.lr
 
-  def test_dag_yaml_roundtrip(
-    self, fixtures_dir: Path, tmp_path: Path, nemo_ctx: ParserContext
-  ) -> None:
-    original = load_yaml(str(fixtures_dir / "dag.yaml"), nemo_ctx)
-    resolve_placeholders(original, nemo_ctx.registry)
+  def test_dag_yaml_roundtrip(self, fixtures_dir: Path, tmp_path: Path) -> None:
+    ctx = ParserContext()
+    original = load_yaml(str(fixtures_dir / "dag.yaml"), ctx)
+    resolve_placeholders(original, ctx.registry)
 
     output = tmp_path / "output.yaml"
     dump_yaml(original, str(output))
@@ -175,27 +166,23 @@ class TestYamlRoundTrip:
 class TestBackendRoundTrip:
   """Tests for round-trip with different backends."""
 
-  def test_fiddle_roundtrip(self) -> None:
-    import fiddle as fdl
-
-    original = fdl.Config(SimpleClass, x=42, y="fiddle")
+  def test_nemo_roundtrip(self) -> None:
+    original = run.Config(SimpleClass, x=42, y="nemo")
     as_dict = config_to_dict(original)
-    restored = dict_to_config(as_dict, backend=Backend.FIDDLE)
+    restored = dict_to_config(as_dict, backend=Backend.NEMO)
 
-    assert isinstance(restored, fdl.Config)
+    assert isinstance(restored, run.Config)
     assert restored.x == 42
-    assert restored.y == "fiddle"
+    assert restored.y == "nemo"
 
-  def test_fiddle_partial_roundtrip(self) -> None:
-    import fiddle as fdl
-
-    original = fdl.Partial(Optimizer, lr=0.05)
+  def test_nemo_partial_roundtrip(self) -> None:
+    original = run.Partial(Optimizer, lr=0.05)
     as_dict = config_to_dict(original)
 
     assert as_dict["_partial_"] is True
 
-    restored = dict_to_config(as_dict, backend=Backend.FIDDLE)
-    assert isinstance(restored, fdl.Partial)
+    restored = dict_to_config(as_dict, backend=Backend.NEMO)
+    assert isinstance(restored, run.Partial)
     assert restored.lr == 0.05
 
 
@@ -203,11 +190,11 @@ class TestComplexRoundTrip:
   """Tests for complex configurations."""
 
   def test_trainer_roundtrip(self) -> None:
-    encoder = run.Config(Encoder, vocab_size=50000, hidden_dim=512)
-    decoder = run.Config(Decoder, vocab_size=50000, hidden_dim=512)
-    model = run.Config(Model, encoder=encoder, decoder=decoder, dropout=0.15)
-    optimizer = run.Config(Optimizer, lr=0.0001, weight_decay=0.01)
-    original = run.Config(Trainer, model=model, optimizer=optimizer, max_epochs=100)
+    encoder = fdl.Config(Encoder, vocab_size=50000, hidden_dim=512)
+    decoder = fdl.Config(Decoder, vocab_size=50000, hidden_dim=512)
+    model = fdl.Config(Model, encoder=encoder, decoder=decoder, dropout=0.15)
+    optimizer = fdl.Config(Optimizer, lr=0.0001, weight_decay=0.01)
+    original = fdl.Config(Trainer, model=model, optimizer=optimizer, max_epochs=100)
 
     as_dict = config_to_dict(original)
     restored = dict_to_config(as_dict)
@@ -221,10 +208,10 @@ class TestComplexRoundTrip:
 
   def test_mixed_features_roundtrip(self) -> None:
     # Config with partial, args, and call_false
-    shared = run.Config(Encoder, vocab_size=1000)
-    factory = run.Config(Factory, cls=Model)  # _call_: false
-    partial_opt = run.Partial(Optimizer, lr=0.01)
-    pipeline = run.Config(Pipeline, shared, name="test")  # _args_
+    shared = fdl.Config(Encoder, vocab_size=1000)
+    factory = fdl.Config(Factory, cls=Model)  # _call_: false
+    partial_opt = fdl.Partial(Optimizer, lr=0.01)
+    pipeline = fdl.Config(Pipeline, shared, name="test")  # _args_
 
     data = {
       "shared": shared,
@@ -246,12 +233,12 @@ class TestComplexRoundTrip:
     resolve_placeholders(restored, ctx.registry)
 
     assert restored["factory"].cls is Model
-    assert isinstance(restored["partial"], run.Partial)
+    assert isinstance(restored["partial"], fdl.Partial)
     assert restored["partial"].lr == 0.01
 
   def test_include_defaults_roundtrip(self) -> None:
     # Config with default values not explicitly set
-    original = run.Config(Encoder, vocab_size=1000)  # hidden_dim=256 is default
+    original = fdl.Config(Encoder, vocab_size=1000)  # hidden_dim=256 is default
 
     # Serialize with defaults included
     as_dict = config_to_dict(original, include_defaults=True)

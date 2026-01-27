@@ -1,5 +1,6 @@
 """Tests for parsing: ConfigParser, dict_to_config, and all special keys."""
 
+import fiddle as fdl
 import nemo_run as run
 
 from fiddledyn import Backend, DeferredReference, ParserContext, dict_to_config
@@ -59,10 +60,13 @@ class TestBackendSelection:
     assert isinstance(result, run.Config)
 
   def test_fiddle_backend_creates_fdl_config(self) -> None:
-    import fiddle as fdl
-
     data = {"_target_": "tests.conftest.SimpleClass", "x": 1}
     result = dict_to_config(data, backend=Backend.FIDDLE)
+    assert isinstance(result, fdl.Config)
+
+  def test_default_backend_is_fiddle(self) -> None:
+    data = {"_target_": "tests.conftest.SimpleClass", "x": 1}
+    result = dict_to_config(data)
     assert isinstance(result, fdl.Config)
 
   def test_context_backend_overrides_parameter(self) -> None:
@@ -70,8 +74,6 @@ class TestBackendSelection:
     data = {"_target_": "tests.conftest.SimpleClass", "x": 1}
     result = dict_to_config(data, backend=Backend.NEMO, ctx=ctx)
     # Context backend takes precedence
-    import fiddle as fdl
-
     assert isinstance(result, fdl.Config)
 
 
@@ -81,14 +83,19 @@ class TestPartialParsing:
   def test_partial_creates_partial_object(self) -> None:
     data = {"_target_": "tests.conftest.Optimizer", "_partial_": True, "lr": 0.01}
     result = dict_to_config(data)
-    assert isinstance(result, run.Partial)
+    assert isinstance(result, fdl.Partial)
     assert result.lr == 0.01
 
   def test_partial_false_creates_config(self) -> None:
     data = {"_target_": "tests.conftest.Optimizer", "_partial_": False, "lr": 0.01}
     result = dict_to_config(data)
-    assert isinstance(result, run.Config)
-    assert not isinstance(result, run.Partial)
+    assert isinstance(result, fdl.Config)
+    assert not isinstance(result, fdl.Partial)
+
+  def test_partial_with_nemo_backend(self) -> None:
+    data = {"_target_": "tests.conftest.Optimizer", "_partial_": True, "lr": 0.01}
+    result = dict_to_config(data, backend=Backend.NEMO)
+    assert isinstance(result, run.Partial)
 
 
 class TestCallFalseParsing:
@@ -111,7 +118,7 @@ class TestCallFalseParsing:
   def test_call_true_default(self) -> None:
     data = {"_target_": "tests.conftest.Encoder", "vocab_size": 1000}
     result = dict_to_config(data)
-    assert isinstance(result, run.Config)
+    assert isinstance(result, fdl.Config)
     assert result.__fn_or_cls__ == Encoder
 
 
@@ -189,9 +196,13 @@ class TestConfigParser:
 
   def test_parser_with_default_backend(self) -> None:
     parser = ConfigParser()
+    assert parser.backend == Backend.FIDDLE
+
+  def test_parser_with_nemo_backend(self) -> None:
+    parser = ConfigParser(backend=Backend.NEMO)
     assert parser.backend == Backend.NEMO
 
-  def test_parser_with_explicit_backend(self) -> None:
+  def test_parser_with_fiddle_backend(self) -> None:
     parser = ConfigParser(backend=Backend.FIDDLE)
     assert parser.backend == Backend.FIDDLE
 

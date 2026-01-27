@@ -122,15 +122,15 @@ def _set_nested_value(root: Any, path_str: str, value: Any) -> None:
     setattr(current, last, value)
 
 
-def parse_cli(backend: str = "nemo", as_dict: bool = False) -> dict[str, Any] | Any:
+def parse_cli(backend: str = "fiddle", as_dict: bool = False) -> dict[str, Any] | Any:
   """Parse command-line arguments into a configuration object.
 
   Loads a base configuration from a YAML file (specified with `-f` or `--factory`)
   and applies any overrides specified as additional arguments.
 
   Args:
-      backend: The configuration backend to use. Either "nemo" (default) for
-          NeMo Run configs or "fiddle" for Fiddle configs.
+      backend: The configuration backend to use. Either "fiddle" (default) for
+          Fiddle configs or "nemo" for NeMo Run configs.
       as_dict: If True, return raw Python dictionaries instead of Config objects.
           Useful for inspection or when you need the raw structure. When True,
           DAG references are NOT resolved.
