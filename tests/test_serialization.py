@@ -1,5 +1,7 @@
 """Tests for serialization: ConfigSerializer, config_to_dict, include_defaults."""
 
+from math import sqrt
+
 import nemo_run as run
 
 from fiddledyn import config_to_dict
@@ -90,6 +92,71 @@ class TestCallFalseSerialization:
     config = run.Config(Pipeline, Encoder)
     result = config_to_dict(config)
     assert result["_args_"][0]["_call_"] is False
+
+
+class TestCallableSerializationAllTypes:
+  """Tests for serializing all types of callables."""
+
+  def test_builtin_function_serializes(self) -> None:
+    """Built-in functions like math.sqrt should be serialized."""
+
+    class ModelWithFn:
+      def __init__(self, fn=sqrt):
+        self.fn = fn
+
+    config = run.Config(ModelWithFn, fn=sqrt)
+    result = config_to_dict(config)
+
+    assert result["fn"]["_target_"] == "math.sqrt"
+    assert result["fn"]["_call_"] is False
+
+  def test_user_function_serializes(self) -> None:
+    """User-defined functions should be serialized."""
+
+    def my_activation(x: float) -> float:
+      return x * 2
+
+    class ModelWithFn:
+      def __init__(self, fn):
+        self.fn = fn
+
+    config = run.Config(ModelWithFn, fn=my_activation)
+    result = config_to_dict(config)
+
+    assert "_target_" in result["fn"]
+    assert "my_activation" in result["fn"]["_target_"]
+    assert result["fn"]["_call_"] is False
+
+  def test_method_serializes(self) -> None:
+    """Bound methods should be serialized."""
+
+    class Helper:
+      def process(self, x):
+        return x
+
+    class ModelWithFn:
+      def __init__(self, fn):
+        self.fn = fn
+
+    helper = Helper()
+    config = run.Config(ModelWithFn, fn=helper.process)
+    result = config_to_dict(config)
+
+    assert result["fn"]["_call_"] is False
+    assert "Helper.process" in result["fn"]["_target_"]
+
+  def test_lambda_serializes(self) -> None:
+    """Lambda functions should be serialized."""
+
+    class ModelWithFn:
+      def __init__(self, fn):
+        self.fn = fn
+
+    config = run.Config(ModelWithFn, fn=lambda x: x + 1)
+    result = config_to_dict(config)
+
+    assert result["fn"]["_call_"] is False
+    assert "<lambda>" in result["fn"]["_target_"]
 
 
 class TestArgsSerialization:
@@ -184,6 +251,67 @@ class TestIncludeDefaults:
     # Encoder's defaults should be included
     assert result["cls"]["vocab_size"] == 32000
     assert result["cls"]["hidden_dim"] == 256
+
+
+class TestDeepDefaults:
+  """Tests for deep_defaults parameter."""
+
+  def test_deep_defaults_true_expands_callable_defaults(self) -> None:
+    """With deep_defaults=True, callable defaults include their own defaults."""
+    config = run.Config(Factory)
+    result = config_to_dict(config, include_defaults=True, deep_defaults=True)
+
+    # Encoder's defaults should be included
+    assert result["cls"]["vocab_size"] == 32000
+    assert result["cls"]["hidden_dim"] == 256
+
+  def test_deep_defaults_false_no_expansion(self) -> None:
+    """With deep_defaults=False, callable defaults are shallow."""
+    config = run.Config(Factory)
+    result = config_to_dict(config, include_defaults=True, deep_defaults=False)
+
+    # Only _target_ and _call_ should be present
+    assert result["cls"]["_target_"] == "tests.conftest.Encoder"
+    assert result["cls"]["_call_"] is False
+    assert "vocab_size" not in result["cls"]
+    assert "hidden_dim" not in result["cls"]
+
+  def test_deep_defaults_default_is_true(self) -> None:
+    """By default, deep_defaults should be True (backward compat)."""
+    serializer = ConfigSerializer(include_defaults=True)
+    assert serializer.deep_defaults is True
+
+    config = run.Config(Factory)
+    result = serializer.serialize(config)
+
+    # Should have deep expansion by default
+    assert result["cls"]["vocab_size"] == 32000
+
+  def test_deep_defaults_false_with_nested_callables(self) -> None:
+    """deep_defaults=False should not recurse into nested callable defaults."""
+
+    class OuterFactory:
+      def __init__(self, inner: type = Factory):
+        self.inner = inner
+
+    config = run.Config(OuterFactory)
+    result = config_to_dict(config, include_defaults=True, deep_defaults=False)
+
+    # inner should only have _target_ and _call_
+    assert result["inner"]["_target_"] == "tests.conftest.Factory"
+    assert result["inner"]["_call_"] is False
+    assert "cls" not in result["inner"]
+    assert "name" not in result["inner"]
+
+  def test_deep_defaults_only_affects_include_defaults(self) -> None:
+    """deep_defaults has no effect when include_defaults=False."""
+    config = run.Config(Factory, cls=Encoder)  # Explicitly set
+    result = config_to_dict(config, include_defaults=False, deep_defaults=True)
+
+    # cls should still be serialized with _call_: false
+    assert result["cls"]["_call_"] is False
+    # But no defaults from Factory or Encoder
+    assert "name" not in result
 
 
 class TestConfigSerializer:

@@ -79,6 +79,7 @@ class SerializationContext(BaseContext):
   Attributes:
       ref_counts: Pre-computed reference counts for each object.
       include_defaults: Whether to include default parameter values.
+      deep_defaults: Whether to recursively expand callable defaults.
       memo: Maps object id() to assigned _id_ string.
 
   Example:
@@ -88,7 +89,10 @@ class SerializationContext(BaseContext):
   """
 
   def __init__(
-    self, ref_counts: dict[int, int], include_defaults: bool = False
+    self,
+    ref_counts: dict[int, int],
+    include_defaults: bool = False,
+    deep_defaults: bool = True,
   ) -> None:
     """Initialize a serialization context.
 
@@ -98,9 +102,15 @@ class SerializationContext(BaseContext):
             need _id_/_ref_ handling.
         include_defaults: Whether to include default parameter values
             in the serialized output.
+        deep_defaults: Whether to recursively expand callable defaults
+            to include their own parameter defaults. Only applies when
+            include_defaults is True. If False, callable defaults are
+            serialized with just `_target_` and `_call_: false` without
+            their own defaults.
     """
     self.ref_counts = ref_counts
     self.include_defaults = include_defaults
+    self.deep_defaults = deep_defaults
     self.memo: dict[int, str] = {}
     self._counter = 0
 

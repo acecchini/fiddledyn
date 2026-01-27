@@ -41,16 +41,24 @@ def _is_partial_like(obj: Any) -> bool:
 
 
 def _is_serializable_callable(obj: Any) -> bool:
-  """Check if an object is a serializable callable (class or function).
+  """Check if an object is a serializable callable.
+
+  Returns True for any callable that can be serialized with `_target_`
+  and `_call_: false`. This includes classes, functions, built-in
+  functions, methods, and any object with a `__call__` method.
 
   Args:
       obj: The object to check.
 
   Returns:
-      True if the object is a class or function that can be serialized
-      with _target_ and _call_: false.
+      True if the object is callable and can be serialized, False otherwise.
+      Returns False for Config/Partial objects (handled separately).
   """
-  return inspect.isclass(obj) or inspect.isfunction(obj)
+  # Exclude Config/Partial objects - they are handled separately
+  if _is_config_like(obj):
+    return False
+  # Accept any callable
+  return callable(obj)
 
 
 def _get_target_path(fn_or_cls: Any) -> str:
@@ -77,14 +85,12 @@ class ConfigSerializer(BaseSerializer):
   - Detecting shared objects (DAG) and using _id_/_ref_
   - Properly marking Partial types with `_partial_: true`
   - Serializing raw class/function references with `_call_: false`
-  - Optionally including default parameter values with recursive expansion
-
-  When `include_defaults=True`, callable defaults (classes/functions) are
-  recursively expanded to include their own parameter defaults, creating
-  a complete nested configuration graph.
+  - Optionally including default parameter values
+  - Control over recursive expansion of callable defaults
 
   Attributes:
       include_defaults: Whether to include default parameter values.
+      deep_defaults: Whether to recursively expand callable defaults.
 
   Example:
       >>> serializer = ConfigSerializer()
@@ -93,22 +99,32 @@ class ConfigSerializer(BaseSerializer):
       >>> print(dict_repr)
       {'_target_': 'mymodule.Model', 'hidden_size': 512}
 
-      >>> # Include defaults with recursive expansion
+      >>> # Include defaults with deep expansion (default)
       >>> serializer = ConfigSerializer(include_defaults=True)
+      >>> dict_repr = serializer.serialize(config)
+
+      >>> # Include defaults without expanding callable defaults
+      >>> serializer = ConfigSerializer(include_defaults=True, deep_defaults=False)
       >>> dict_repr = serializer.serialize(config)
   """
 
-  def __init__(self, include_defaults: bool = False) -> None:
+  def __init__(
+    self, include_defaults: bool = False, deep_defaults: bool = True
+  ) -> None:
     """Initialize the serializer.
 
     Args:
         include_defaults: If True, include parameters that have default
-            values in the serialized output. Callable defaults (classes
-            and functions) are recursively expanded to include their
-            own parameter defaults. If False (default), only explicitly
-            set parameters are included.
+            values in the serialized output. If False (default), only
+            explicitly set parameters are included.
+        deep_defaults: If True (default) and include_defaults is True,
+            callable defaults (classes and functions) are recursively
+            expanded to include their own parameter defaults. If False,
+            callable defaults are serialized with just `_target_` and
+            `_call_: false` without their own defaults.
     """
     self.include_defaults = include_defaults
+    self.deep_defaults = deep_defaults
 
   def serialize(self, obj: Any) -> Any:
     """Serialize a configuration object to a dictionary.
@@ -127,7 +143,7 @@ class ConfigSerializer(BaseSerializer):
     ref_counts: dict[int, int] = collections.defaultdict(int)
     self._tally_references(obj, ref_counts, set())
 
-    ctx = SerializationContext(ref_counts, self.include_defaults)
+    ctx = SerializationContext(ref_counts, self.include_defaults, self.deep_defaults)
     return self._serialize_recursive(obj, ctx)
 
   def to_yaml(self, obj: Any, file_path: str | None = None) -> str | None:
@@ -182,8 +198,8 @@ class ConfigSerializer(BaseSerializer):
 
     # Handle raw callables (for _call_: false support)
     if _is_serializable_callable(cfg):
-      # If include_defaults, tally references in the callable's defaults
-      if self.include_defaults:
+      # If include_defaults AND deep_defaults, tally references in the callable's defaults
+      if self.include_defaults and self.deep_defaults:
         try:
           sig = inspect.signature(cfg)
           for name, param in sig.parameters.items():
@@ -259,8 +275,8 @@ class ConfigSerializer(BaseSerializer):
     # Handle raw class/function references (for _call_: false round-trip)
     if _is_serializable_callable(cfg):
       output: dict[str, Any] = {"_target_": _get_target_path(cfg), "_call_": False}
-      # If include_defaults, also include the callable's parameter defaults
-      if ctx.include_defaults:
+      # If include_defaults AND deep_defaults, also include the callable's parameter defaults
+      if ctx.include_defaults and ctx.deep_defaults:
         try:
           sig = inspect.signature(cfg)
           for name, param in sig.parameters.items():
@@ -360,15 +376,22 @@ class ConfigSerializer(BaseSerializer):
     return output
 
 
-def config_to_dict(cfg: Any, include_defaults: bool = False) -> Any:
+def config_to_dict(
+  cfg: Any, include_defaults: bool = False, deep_defaults: bool = True
+) -> Any:
   """Convert a Config object to a dictionary.
 
   Convenience function that creates a ConfigSerializer and serializes
-  the given configuration.
+  the given configuration. Callable values (classes, functions, methods)
+  are serialized with `_target_` and `_call_: false`.
 
   Args:
       cfg: The configuration object to serialize.
       include_defaults: If True, include default parameter values.
+      deep_defaults: If True (default) and include_defaults is True,
+          callable defaults are recursively expanded to include their
+          own parameter defaults. If False, callable defaults are
+          serialized with just `_target_` and `_call_: false`.
 
   Returns:
       A dictionary representation of the configuration.
@@ -378,23 +401,39 @@ def config_to_dict(cfg: Any, include_defaults: bool = False) -> Any:
       >>> data = config_to_dict(config)
       >>> data["hidden_size"]
       512
+
+      >>> # Include defaults with deep expansion
+      >>> data = config_to_dict(config, include_defaults=True)
+
+      >>> # Include defaults without expanding callable defaults
+      >>> data = config_to_dict(config, include_defaults=True, deep_defaults=False)
   """
-  serializer = ConfigSerializer(include_defaults=include_defaults)
+  serializer = ConfigSerializer(
+    include_defaults=include_defaults, deep_defaults=deep_defaults
+  )
   return serializer.serialize(cfg)
 
 
 def dump_yaml(
-  cfg: Any, file_path: str | None = None, include_defaults: bool = False
+  cfg: Any,
+  file_path: str | None = None,
+  include_defaults: bool = False,
+  deep_defaults: bool = True,
 ) -> str | None:
   """Serialize a Config object to YAML format.
 
   Convenience function that creates a ConfigSerializer and converts
-  the configuration to YAML.
+  the configuration to YAML. Callable values (classes, functions, methods)
+  are serialized with `_target_` and `_call_: false`.
 
   Args:
       cfg: The configuration object to serialize.
       file_path: Optional path to write the YAML output.
       include_defaults: If True, include default parameter values.
+      deep_defaults: If True (default) and include_defaults is True,
+          callable defaults are recursively expanded to include their
+          own parameter defaults. If False, callable defaults are
+          serialized with just `_target_` and `_call_: false`.
 
   Returns:
       The YAML string if file_path is None, otherwise None.
@@ -405,6 +444,11 @@ def dump_yaml(
       >>> print(yaml_str)
       _target_: mymodule.Model
       hidden_size: 512
+
+      >>> # Include defaults without expanding callable defaults
+      >>> yaml_str = dump_yaml(config, include_defaults=True, deep_defaults=False)
   """
-  serializer = ConfigSerializer(include_defaults=include_defaults)
+  serializer = ConfigSerializer(
+    include_defaults=include_defaults, deep_defaults=deep_defaults
+  )
   return serializer.to_yaml(cfg, file_path)

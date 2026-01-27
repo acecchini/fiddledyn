@@ -42,9 +42,11 @@ python main.py -f config.yaml model.lr=0.001 optimizer=@adam.yaml
 | **CLI Overrides** | Deep nested values via dot notation (`model.encoder.dim=1024`) |
 | **DAG References** | Share instances across files with `_id_`/`_ref_` |
 | **Partial Configs** | Deferred instantiation with `_partial_: true` |
-| **Class References** | Pass raw classes using `_call_: false` |
+| **Callable References** | Pass any callable (class, function, method) using `_call_: false` |
 | **File Overrides** | Replace branches with `key=@file.yaml` |
 | **Positional Args** | Support for `*args` via `_args_` |
+| **Include Defaults** | Serialize configs with parameter defaults |
+| **Shallow/Deep Defaults** | Control recursive expansion of callable defaults |
 | **Round-Trip Safe** | Full serialization preserving all metadata |
 | **Backend Agnostic** | Works with both `nemo_run` and `fiddle` |
 
@@ -223,7 +225,29 @@ bias: true          # Keyword arg
 
 Equivalent to: `create_layer(64, 128, bias=True)`
 
-### 7. Include Defaults (`include_defaults=True`)
+### 7. Callable Serialization
+
+Any callable (class, function, built-in, method) bound to a Config is serialized with `_target_` and `_call_: false`:
+
+```python
+from math import sqrt
+
+class Model:
+    def __init__(self, activation=sqrt):
+        ...
+
+config = fdl.Config(Model, activation=sqrt)
+dyn.config_to_dict(config)
+# {"_target_": "mylib.Model", "activation": {"_target_": "math.sqrt", "_call_": false}}
+```
+
+This works for all callable types:
+- Classes: `cls=MyClass` → `{"_target_": "mylib.MyClass", "_call_": false}`
+- Functions: `fn=my_func` → `{"_target_": "mylib.my_func", "_call_": false}`
+- Built-ins: `fn=sqrt` → `{"_target_": "math.sqrt", "_call_": false}`
+- Methods: `fn=obj.method` → `{"_target_": "mylib.MyClass.method", "_call_": false}`
+
+### 8. Include Defaults (`include_defaults`)
 
 Capture complete configuration graphs with all parameter defaults:
 
@@ -232,7 +256,7 @@ class Encoder:
     def __init__(self, vocab_size: int, hidden_dim: int = 256, num_layers: int = 4):
         ...
 
-config = run.Config(Encoder, vocab_size=50000)
+config = fdl.Config(Encoder, vocab_size=50000)
 
 # Without defaults - only explicit values
 dyn.config_to_dict(config)
@@ -243,24 +267,37 @@ dyn.config_to_dict(config, include_defaults=True)
 # {"_target_": "...", "vocab_size": 50000, "hidden_dim": 256, "num_layers": 4}
 ```
 
-**Recursive Callable Expansion**: When a default is a class/function, it's expanded:
+### 9. Shallow vs Deep Defaults (`deep_defaults`)
+
+Control how callable defaults are expanded using `deep_defaults`:
 
 ```python
 class Factory:
-    def __init__(self, cls: type = Encoder):
+    def __init__(self, cls: type = Encoder, name: str = "default"):
         ...
 
-config = run.Config(Factory)
-dyn.config_to_dict(config, include_defaults=True)
+config = fdl.Config(Factory)
+
+# Deep (default): Callable defaults include THEIR parameter defaults
+dyn.config_to_dict(config, include_defaults=True, deep_defaults=True)
 # {
 #   "_target_": "Factory",
 #   "cls": {
 #     "_target_": "Encoder",
 #     "_call_": false,
-#     "vocab_size": 32000,  # Encoder's defaults
+#     "vocab_size": 32000,   # Encoder's defaults included
 #     "hidden_dim": 256,
 #     "num_layers": 4
-#   }
+#   },
+#   "name": "default"
+# }
+
+# Shallow: Callable defaults are NOT expanded
+dyn.config_to_dict(config, include_defaults=True, deep_defaults=False)
+# {
+#   "_target_": "Factory",
+#   "cls": {"_target_": "Encoder", "_call_": false},  # No Encoder defaults
+#   "name": "default"
 # }
 ```
 
@@ -332,19 +369,20 @@ data = dyn.load_yaml("config.yaml", as_dict=True)          # Return raw dict
 # Save YAML
 dyn.dump_yaml(config, "output.yaml")                       # Write to file
 yaml_str = dyn.dump_yaml(config)                           # Return string
-dyn.dump_yaml(config, "full.yaml", include_defaults=True)  # Include defaults
+dyn.dump_yaml(config, "full.yaml", include_defaults=True)  # Include defaults (deep)
+dyn.dump_yaml(config, "shallow.yaml", include_defaults=True, deep_defaults=False)  # Shallow
 ```
 
 ### Parsing
 
 ```python
 # Dictionary to Config
-config = dyn.dict_to_config(data)                          # NEMO backend (default)
-config = dyn.dict_to_config(data, backend=dyn.Backend.FIDDLE)
+config = dyn.dict_to_config(data)                          # Fiddle backend (default)
+config = dyn.dict_to_config(data, backend=dyn.Backend.NEMO)
 config = dyn.dict_to_config(data, ctx=ctx)                 # With shared context
 
 # Class-based API
-parser = dyn.ConfigParser(backend=dyn.Backend.NEMO)
+parser = dyn.ConfigParser(backend=dyn.Backend.FIDDLE)
 config = parser.parse(data, ctx)
 ```
 
@@ -353,10 +391,11 @@ config = parser.parse(data, ctx)
 ```python
 # Config to dictionary
 data = dyn.config_to_dict(config)
-data = dyn.config_to_dict(config, include_defaults=True)
+data = dyn.config_to_dict(config, include_defaults=True)              # Include defaults (deep)
+data = dyn.config_to_dict(config, include_defaults=True, deep_defaults=False)  # Shallow defaults
 
 # Class-based API
-serializer = dyn.ConfigSerializer(include_defaults=True)
+serializer = dyn.ConfigSerializer(include_defaults=True, deep_defaults=True)
 data = serializer.serialize(config)
 yaml_str = serializer.to_yaml(config)
 ```
@@ -394,8 +433,8 @@ FiddleDyn supports two backends:
 
 | Backend | Config Type | Partial Type | Requirement |
 |---------|-------------|--------------|-------------|
-| `nemo` (default) | `nemo_run.Config` | `nemo_run.Partial` | `pip install fiddledyn[nemo]` |
-| `fiddle` | `fiddle.Config` | `fiddle.Partial` | (included) |
+| `fiddle` (default) | `fiddle.Config` | `fiddle.Partial` | (included) |
+| `nemo` | `nemo_run.Config` | `nemo_run.Partial` | `pip install fiddledyn[nemo]` |
 
 ```python
 # Check if NeMo Run is available
