@@ -5,9 +5,7 @@ description = "A dynamic config loader and serializer based on Fiddle."
 readme = "README.md"
 authors = [{ name = "acecchini", email = "ale.cecchini.valette@gmail.com" }]
 requires-python = ">=3.12,<3.13"
-dependencies = [
-  "fiddle @ git+https://github.com/google/fiddle.git",
-]
+dependencies = ["fiddle @ git+https://github.com/google/fiddle.git"]
 
 [project.optional-dependencies]
 nemo = ["nemo_run @ git+https://github.com/NVIDIA-NeMo/Run.git"]
