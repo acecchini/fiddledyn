@@ -3,8 +3,11 @@
 This module provides:
 - Sample classes for testing configuration parsing/serialization
 - Pytest fixtures for common test scenarios
+- Mock module simulating C-extension callable behavior (torch-like)
 """
 
+import sys
+import types
 from pathlib import Path
 from typing import Any
 
@@ -130,6 +133,58 @@ class Pipeline:
   def __init__(self, stage: Any, /, name: str = "pipeline") -> None:
     self.stage = stage
     self.name = name
+
+
+# =============================================================================
+# Mock Module - Simulating C-Extension Callables (torch-like)
+# =============================================================================
+
+
+def _register_mock_cext_module() -> types.ModuleType:
+  """Create a mock module simulating C-extension callable behavior.
+
+  Simulates packages like torch where functions originate from internal
+  C++ classes (e.g. ``torch._C._VariableFunctions.abs``) but are
+  re-exported at the top level (``torch.abs``). In this scenario:
+
+  - ``__module__`` points to the top-level package
+  - ``__qualname__`` retains the internal class nesting
+  - ``__name__`` matches the public attribute name
+
+  This causes ``module + qualname`` to produce an unresolvable path,
+  while ``module + name`` produces the correct public path.
+  """
+  mod = types.ModuleType("_mock_cext_pkg")
+  mod.__package__ = "_mock_cext_pkg"
+
+  # Simulate an internal ops class whose methods are exposed at module level
+  class _InternalOps:
+    @staticmethod
+    def my_func(x: float) -> float:
+      return x * 2
+
+    @staticmethod
+    def my_other_func(x: float, y: float = 1.0) -> float:
+      return x + y
+
+  # Expose functions at module level (like torch.abs = _C._VariableFunctions.abs)
+  mod.my_func = _InternalOps.my_func  # type: ignore[attr-defined]
+  mod.my_other_func = _InternalOps.my_other_func  # type: ignore[attr-defined]
+
+  # Override __module__ to point to the top-level package
+  # (qualname still retains the internal class nesting)
+  mod.my_func.__module__ = "_mock_cext_pkg"  # type: ignore[attr-defined]
+  mod.my_other_func.__module__ = "_mock_cext_pkg"  # type: ignore[attr-defined]
+  # __qualname__ is "_InternalOps.my_func" / "_InternalOps.my_other_func"
+  # __name__ is "my_func" / "my_other_func"
+
+  # Register in sys.modules so resolve_target can find it
+  sys.modules["_mock_cext_pkg"] = mod
+  return mod
+
+
+# Register at import time so it's available for all tests
+mock_cext_module = _register_mock_cext_module()
 
 
 # =============================================================================

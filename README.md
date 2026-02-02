@@ -246,6 +246,9 @@ This works for all callable types:
 - Functions: `fn=my_func` → `{"_target_": "mylib.my_func", "_call_": false}`
 - Built-ins: `fn=sqrt` → `{"_target_": "math.sqrt", "_call_": false}`
 - Methods: `fn=obj.method` → `{"_target_": "mylib.MyClass.method", "_call_": false}`
+- C-extension functions: `fn=torch.abs` → `{"_target_": "torch.abs", "_call_": false}`
+
+**C-Extension Support**: Functions from packages like `torch` that originate from internal C++ classes are correctly handled. The serializer uses the public module path rather than internal qualified names (e.g. `torch.abs` instead of `torch._C._VariableFunctions.abs`).
 
 ### 8. Include Defaults (`include_defaults`)
 

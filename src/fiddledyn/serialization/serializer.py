@@ -19,6 +19,7 @@ import yaml
 
 from ..core import SerializationContext
 from ..core.types import HAS_NEMO_RUN, run
+from ..utils import get_target_name
 from .base import BaseSerializer
 
 
@@ -64,17 +65,17 @@ def _is_serializable_callable(obj: Any) -> bool:
 def _get_target_path(fn_or_cls: Any) -> str:
   """Get the target path string for a callable.
 
+  Delegates to :func:`~fiddledyn.utils.get_target_name` which handles
+  C-extension callables whose ``__qualname__`` differs from the public
+  attribute name.
+
   Args:
       fn_or_cls: A class or function.
 
   Returns:
       The fully qualified dotted path string.
   """
-  module = fn_or_cls.__module__
-  qualname = fn_or_cls.__qualname__
-  if module in ("builtins",):
-    return qualname
-  return f"{module}.{qualname}"
+  return get_target_name(fn_or_cls)
 
 
 class ConfigSerializer(BaseSerializer):

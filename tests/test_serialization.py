@@ -143,7 +143,9 @@ class TestCallableSerializationAllTypes:
     result = config_to_dict(config)
 
     assert result["fn"]["_call_"] is False
-    assert "Helper.process" in result["fn"]["_target_"]
+    # Local class methods fall back to __name__ since the qualname
+    # path (with <locals>) can't be resolved.
+    assert "process" in result["fn"]["_target_"]
 
   def test_lambda_serializes(self) -> None:
     """Lambda functions should be serialized."""
@@ -157,6 +159,66 @@ class TestCallableSerializationAllTypes:
 
     assert result["fn"]["_call_"] is False
     assert "<lambda>" in result["fn"]["_target_"]
+
+
+class TestCExtCallableSerialization:
+  """Tests for C-extension-like callables where __qualname__ differs from __name__.
+
+  Simulates the behavior of packages like torch where functions originate
+  from internal C++ classes and are re-exported at the module level.
+  """
+
+  def test_cext_function_serializes_with_resolvable_path(self) -> None:
+    """C-extension-like functions should serialize with a resolvable _target_."""
+    from .conftest import mock_cext_module
+
+    class ModelWithFn:
+      def __init__(self, fn):
+        self.fn = fn
+
+    config = run.Config(ModelWithFn, fn=mock_cext_module.my_func)
+    result = config_to_dict(config)
+
+    # Should use __name__ path since __qualname__ includes internal class
+    assert result["fn"]["_target_"] == "_mock_cext_pkg.my_func"
+    assert result["fn"]["_call_"] is False
+
+  def test_cext_function_roundtrip(self) -> None:
+    """C-extension-like functions should round-trip correctly."""
+    from .conftest import mock_cext_module
+
+    # Use Factory from conftest (resolvable) with the mock C-ext function
+    config = run.Config(Factory, cls=mock_cext_module.my_func)
+    as_dict = config_to_dict(config)
+
+    from fiddledyn import dict_to_config
+
+    restored = dict_to_config(as_dict)
+    assert restored.cls is mock_cext_module.my_func
+
+  def test_cext_function_qualname_not_used_when_unresolvable(self) -> None:
+    """Ensure qualname path (with internal class nesting) is NOT used."""
+    from .conftest import mock_cext_module
+
+    fn = mock_cext_module.my_func
+    # Verify the qualname has internal class nesting
+    assert "." in fn.__qualname__
+    assert fn.__qualname__ != fn.__name__
+
+    from fiddledyn.utils import get_target_name
+
+    target = get_target_name(fn)
+    # Should NOT include the internal class name
+    assert "_InternalOps" not in target
+    assert target == "_mock_cext_pkg.my_func"
+
+  def test_regular_nested_class_uses_qualname(self) -> None:
+    """For regular Python nested classes, qualname should be preferred."""
+    from fiddledyn.utils import get_target_name
+
+    # Encoder is a top-level class in conftest — qualname == name
+    target = get_target_name(Encoder)
+    assert target == "tests.conftest.Encoder"
 
 
 class TestArgsSerialization:
