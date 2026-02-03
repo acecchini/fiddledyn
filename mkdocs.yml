@@ -1,0 +1,132 @@
+theme:
+    name: material
+    features:
+        - navigation.tabs
+        - navigation.sections
+        - toc.integrate
+        - header.autohide
+        - content.action.edit
+        - content.tabs.link
+        - content.code.copy
+        - content.code.annotate
+        - content.tooltips
+        - navigation.instant
+        - navigation.indexes
+        - navigation.top
+        - search.highlight
+        - search.share
+        - content.tabs
+        - navigation.expand
+        - navigation.footer
+        - navigation.path
+        - navigation.tracking
+        - content.buttons
+        - content.grid
+        - content.footnotes
+        - versioning.switcher   # header disappears as you scroll
+    palette:
+        # Light mode / dark mode
+        # We deliberately don't automatically use `media` to check a user's preferences. We default to light mode as
+        # (a) it looks more professional, and (b) is more obvious about the fact that it offers a (dark mode) toggle.
+        - scheme: default
+          primary: white
+          accent: amber
+          toggle:
+             icon: material/weather-night
+             name: Switch to dark mode
+        - scheme: slate
+          primary: black
+          accent: amber
+          toggle:
+             icon: material/weather-sunny
+             name: Switch to light mode
+    icon:
+        repo: fontawesome/brands/github  # GitHub logo in top right
+  # Equinox logo in top left
+    favicon: "_static/altrove_logo.png"
+
+    # These additions are my own custom ones, having overridden a partial.
+    website_name: "Altrove"
+    website_url: "https://altrove.ai/"
+
+extra:
+  version:
+    provider: mike
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/altrove-ai/fiddledyn
+
+extra_css:
+    - _static/custom_css.css
+
+site_name: fiddledyn
+site_description: Data contracts and I/O utilities for atomic structure datasets
+site_url: https://altrove-ai.github.io/fiddledyn
+repo_url: https://github.com/altrove-ai/fiddledyn
+repo_name: altrove-ai/fiddledyn
+
+markdown_extensions:
+  - pymdownx.highlight:
+      use_pygments: true
+      pygments_style: github-dark
+      pygments_lang_class: true
+      line_spans: __span
+      anchor_linenums: true
+      auto_title: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - admonition
+  - pymdownx.details
+  - pymdownx.arithmatex:
+      generic: true
+  - footnotes
+  - pymdownx.critic
+  - pymdownx.caret
+  - pymdownx.keys
+  - pymdownx.mark
+  - pymdownx.tilde
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true
+
+plugins:
+  - search
+  - autorefs  # Cross-links to headings
+  - mkdocstrings:
+      #default_handler: python
+      handlers:
+        python:
+          options:
+            members_order: source
+            separate_signature: false
+            filters: ['!^_']
+            docstring_options:
+              ignore_init_summary: true
+            merge_init_into_class: true
+            show_signature_annotations: false
+            signature_crossrefs: true
+            line_length: 120
+          paths: [.src]
+
+nav:
+  - Home: index.md
+  - Getting Started:
+    - Installation: getting-started/installation.md
+    - Quick Start: getting-started/quick-start.md
+    - Basic Concepts: getting-started/basic-concepts.md
+  - Features:
+    - CLI Overrides: features/cli-overrides.md
+    - DAG References: features/dag-references.md
+    - File Overrides: features/file-overrides.md
+    - Partial Configs: features/partial-configs.md
+    - Callable References: features/callable-references.md
+  - API Reference:
+    - Core: api-reference/core.md
+    - IO: api-reference/io.md
+    - CLI: api-reference/cli.md
+  - Examples: examples.md
+  - Contributing: contributing.md
