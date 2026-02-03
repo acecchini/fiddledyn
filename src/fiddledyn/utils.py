@@ -61,13 +61,20 @@ def get_target_name(fn_or_cls: Any) -> str:
   Given a Python object (class, function), returns its fully qualified name
   that can be used with `resolve_target` to get back the same object.
 
+  Uses ``__qualname__`` (which preserves class nesting) when the resulting
+  path is resolvable. Falls back to ``__name__`` when ``__qualname__``
+  produces an unresolvable path, which commonly happens with C-extension
+  functions (e.g. ``torch.abs``) whose ``__qualname__`` references internal
+  classes that are not exposed in the public namespace.
+
   Args:
-      fn_or_cls: A Python class, function, or other object with `__module__`
-          and `__qualname__` attributes.
+      fn_or_cls: A Python class, function, or other callable with
+          ``__module__`` and ``__qualname__`` (or ``__name__``) attributes.
 
   Returns:
-      The fully qualified name as a string (e.g., "mymodule.MyClass").
-      Falls back to str(fn_or_cls) if the object lacks the required attributes.
+      The fully qualified name as a string (e.g., ``"mymodule.MyClass"``).
+      Falls back to ``str(fn_or_cls)`` if the object lacks the required
+      attributes.
 
   Examples:
       >>> from collections import OrderedDict
@@ -82,9 +89,31 @@ def get_target_name(fn_or_cls: Any) -> str:
       >>> get_target_name(my_func)
       '__main__.my_func'
   """
-  if hasattr(fn_or_cls, "__module__") and hasattr(fn_or_cls, "__qualname__"):
-    return f"{fn_or_cls.__module__}.{fn_or_cls.__qualname__}"
-  return str(fn_or_cls)
+  module = getattr(fn_or_cls, "__module__", None)
+  qualname = getattr(fn_or_cls, "__qualname__", None)
+  name = getattr(fn_or_cls, "__name__", None)
+
+  if module is None or (qualname is None and name is None):
+    return str(fn_or_cls)
+
+  if module in ("builtins",):
+    return qualname or name  # type: ignore[return-value]
+
+  # When qualname matches name there is no class nesting — use directly.
+  if qualname is not None and (name is None or qualname == name):
+    return f"{module}.{qualname}"
+
+  # qualname has class nesting (e.g. "_CVariableFunctions.abs").
+  # Verify that the qualname path is actually resolvable; if not, fall
+  # back to __name__ which typically matches the public attribute name.
+  qualname_path = f"{module}.{qualname}"
+  try:
+    resolve_target(qualname_path)
+    return qualname_path
+  except ImportError:
+    pass
+
+  return f"{module}.{name}"
 
 
 _JSON_SERIALIZABLE_TYPES = (int, float, str, bool, type(None))
