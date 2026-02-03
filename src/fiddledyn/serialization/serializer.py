@@ -17,6 +17,16 @@ from typing import Any
 import fiddle as fdl
 import yaml
 
+try:
+  import numpy as np
+except ImportError:  # pragma: no cover - optional dependency
+  np = None
+
+try:
+  import torch
+except ImportError:  # pragma: no cover - optional dependency
+  torch = None
+
 from ..core import SerializationContext
 from ..core.types import HAS_NEMO_RUN, run
 from .base import BaseSerializer
@@ -77,6 +87,33 @@ def _get_target_path(fn_or_cls: Any) -> str:
   return f"{module}.{qualname}"
 
 
+def _is_numpy_array(obj: Any) -> bool:
+  return np is not None and isinstance(obj, np.ndarray)
+
+
+def _is_torch_tensor(obj: Any) -> bool:
+  return torch is not None and isinstance(obj, torch.Tensor)
+
+
+def _to_json_value(obj: Any) -> Any:
+  """Convert a value to a JSON-serializable scalar/list form.
+
+  The output is restricted to strings, floats, or lists of such values.
+  """
+  if _is_torch_tensor(obj) or _is_numpy_array(obj):
+    return obj.tolist()
+
+  if isinstance(obj, (str, bool, int, float)):
+    return obj
+
+  if obj is None:
+    return obj
+
+  raise ValueError(
+    f"Cannot convert object of type {type(obj)} to JSON-serializable value."
+  )
+
+
 class ConfigSerializer(BaseSerializer):
   """Serializes Config/Partial objects to dictionaries.
 
@@ -91,6 +128,8 @@ class ConfigSerializer(BaseSerializer):
   Attributes:
       include_defaults: Whether to include default parameter values.
       deep_defaults: Whether to recursively expand callable defaults.
+      json_serializable: Whether to coerce leaf values into JSON-safe
+        scalar/list forms.
 
   Example:
       >>> serializer = ConfigSerializer()
@@ -109,7 +148,10 @@ class ConfigSerializer(BaseSerializer):
   """
 
   def __init__(
-    self, include_defaults: bool = False, deep_defaults: bool = True
+    self,
+    include_defaults: bool = False,
+    deep_defaults: bool = True,
+    json_serializable: bool = False,
   ) -> None:
     """Initialize the serializer.
 
@@ -122,9 +164,12 @@ class ConfigSerializer(BaseSerializer):
             expanded to include their own parameter defaults. If False,
             callable defaults are serialized with just `_target_` and
             `_call_: false` without their own defaults.
+        json_serializable: If True, coerce leaf values into JSON-safe
+          scalar/list forms.
     """
     self.include_defaults = include_defaults
     self.deep_defaults = deep_defaults
+    self.json_serializable = json_serializable
 
   def serialize(self, obj: Any) -> Any:
     """Serialize a configuration object to a dictionary.
@@ -143,7 +188,12 @@ class ConfigSerializer(BaseSerializer):
     ref_counts: dict[int, int] = collections.defaultdict(int)
     self._tally_references(obj, ref_counts, set())
 
-    ctx = SerializationContext(ref_counts, self.include_defaults, self.deep_defaults)
+    ctx = SerializationContext(
+      ref_counts,
+      self.include_defaults,
+      self.deep_defaults,
+      json_serializable=self.json_serializable,
+    )
     return self._serialize_recursive(obj, ctx)
 
   def to_yaml(self, obj: Any, file_path: str | None = None) -> str | None:
@@ -292,6 +342,8 @@ class ConfigSerializer(BaseSerializer):
       return output
 
     if not _is_config_like(cfg):
+      if ctx.json_serializable:
+        return _to_json_value(cfg)
       return cfg
 
     obj_id = id(cfg)
@@ -377,7 +429,10 @@ class ConfigSerializer(BaseSerializer):
 
 
 def config_to_dict(
-  cfg: Any, include_defaults: bool = False, deep_defaults: bool = True
+  cfg: Any,
+  include_defaults: bool = False,
+  deep_defaults: bool = True,
+  json_serializable: bool = False,
 ) -> Any:
   """Convert a Config object to a dictionary.
 
@@ -388,10 +443,12 @@ def config_to_dict(
   Args:
       cfg: The configuration object to serialize.
       include_defaults: If True, include default parameter values.
-      deep_defaults: If True (default) and include_defaults is True,
+        deep_defaults: If True (default) and include_defaults is True,
           callable defaults are recursively expanded to include their
           own parameter defaults. If False, callable defaults are
           serialized with just `_target_` and `_call_: false`.
+        json_serializable: If True, coerce leaf values into JSON-safe
+          scalar/list forms.
 
   Returns:
       A dictionary representation of the configuration.
@@ -409,7 +466,9 @@ def config_to_dict(
       >>> data = config_to_dict(config, include_defaults=True, deep_defaults=False)
   """
   serializer = ConfigSerializer(
-    include_defaults=include_defaults, deep_defaults=deep_defaults
+    include_defaults=include_defaults,
+    deep_defaults=deep_defaults,
+    json_serializable=json_serializable,
   )
   return serializer.serialize(cfg)
 
@@ -419,6 +478,7 @@ def dump_yaml(
   file_path: str | None = None,
   include_defaults: bool = False,
   deep_defaults: bool = True,
+  json_serializable: bool = False,
 ) -> str | None:
   """Serialize a Config object to YAML format.
 
@@ -430,10 +490,12 @@ def dump_yaml(
       cfg: The configuration object to serialize.
       file_path: Optional path to write the YAML output.
       include_defaults: If True, include default parameter values.
-      deep_defaults: If True (default) and include_defaults is True,
+        deep_defaults: If True (default) and include_defaults is True,
           callable defaults are recursively expanded to include their
           own parameter defaults. If False, callable defaults are
           serialized with just `_target_` and `_call_: false`.
+        json_serializable: If True, coerce leaf values into JSON-safe
+          scalar/list forms.
 
   Returns:
       The YAML string if file_path is None, otherwise None.
@@ -449,6 +511,8 @@ def dump_yaml(
       >>> yaml_str = dump_yaml(config, include_defaults=True, deep_defaults=False)
   """
   serializer = ConfigSerializer(
-    include_defaults=include_defaults, deep_defaults=deep_defaults
+    include_defaults=include_defaults,
+    deep_defaults=deep_defaults,
+    json_serializable=json_serializable,
   )
   return serializer.to_yaml(cfg, file_path)

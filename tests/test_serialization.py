@@ -3,9 +3,11 @@
 from math import sqrt
 
 import nemo_run as run
+import pytest
 
 from fiddledyn import config_to_dict
 from fiddledyn.serialization import ConfigSerializer
+from fiddledyn.utils import is_jsonable
 
 from .conftest import (
   Decoder,
@@ -384,3 +386,44 @@ class TestEdgeCases:
 
     assert result["model"]["encoder"]["vocab_size"] == 10000
     assert result["optimizer"]["lr"] == 0.001
+
+
+class TestJsonSerializableCheck:
+  """Tests for json_serializable mode."""
+
+  def test_json_serializable_converts_np_array(self) -> None:
+    np = pytest.importorskip("numpy")
+
+    arr = np.array([1, 2, 3])
+    config = run.Config(SimpleClass, x=arr)
+    result = config_to_dict(config, json_serializable=True)
+
+    assert is_jsonable(result)
+    assert result["x"] == [1.0, 2.0, 3.0]
+
+  def test_json_serializable_converts_torch_tensor(self) -> None:
+    torch = pytest.importorskip("torch")
+
+    arr = torch.tensor([1, 2, 3])
+    config = run.Config(SimpleClass, x=arr)
+    result = config_to_dict(config, json_serializable=True)
+
+    assert is_jsonable(result)
+    assert result["x"] == [1.0, 2.0, 3.0]
+
+  def test_json_serializable_converts_none(self) -> None:
+
+    arr = None
+    config = run.Config(SimpleClass, x=arr)
+    result = config_to_dict(config, json_serializable=True)
+
+    assert is_jsonable(result)
+    assert result["x"] == None
+
+  def test_json_serializable_catch_none_serialization(self) -> None:
+
+    arr = SimpleClass(x=1)
+    config = run.Config(SimpleClass, x=arr)
+    # catch that the serialization raises an error
+    with pytest.raises(ValueError):
+      _ = config_to_dict(config, json_serializable=True)
