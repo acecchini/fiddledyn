@@ -34,6 +34,8 @@ build-backend = "uv_build"
 [tool.pyright]
 typeCheckingMode = "standard"
 include = ["src", "tests"]
+stubPath = "typings"
+reportMissingModuleSource = "none"
 reportUnusedImport = "warning"
 pythonVersion = "3.12"
 pythonPlatform = "Linux"

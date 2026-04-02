@@ -30,7 +30,7 @@ runs:
       # Stick to uv.lock for reproducible installs
       run: uv sync --frozen
 
-    # Add venv to PATH 
+    # Add venv to PATH
     - name: Add venv to PATH
       shell: bash
       run: echo "$PWD/.venv/bin" >> $GITHUB_PATH

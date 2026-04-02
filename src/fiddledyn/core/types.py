@@ -14,7 +14,7 @@ import fiddle as fdl
 
 # NeMo Run is optional - try to import it
 try:
-  import nemo_run as run
+  import nemo_run as run  # pyright: ignore[reportUnusedImport]
 
   HAS_NEMO_RUN = True
 except ImportError:

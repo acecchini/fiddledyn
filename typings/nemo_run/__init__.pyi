@@ -1,0 +1,19 @@
+from typing import Any, Generic, TypeVar
+
+_T = TypeVar("_T")
+
+class Config(Generic[_T]):
+  __fn_or_cls__: Any
+  __arguments__: dict[str | int, Any]
+
+  def __init__(self, __target: type[_T] | Any, *args: Any, **kwargs: Any) -> None: ...
+  def __getattr__(self, name: str) -> Any: ...
+  def __setattr__(self, name: str, value: Any) -> None: ...
+
+class Partial(Generic[_T]):
+  __fn_or_cls__: Any
+  __arguments__: dict[str | int, Any]
+
+  def __init__(self, __target: type[_T] | Any, *args: Any, **kwargs: Any) -> None: ...
+  def __getattr__(self, name: str) -> Any: ...
+  def __setattr__(self, name: str, value: Any) -> None: ...
