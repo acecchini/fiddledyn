@@ -76,10 +76,12 @@ class SerializationContext(BaseContext):
   Tracks which objects have been serialized and assigns unique IDs
   for objects that appear multiple times (DAG structure).
 
-  Attributes:
+    Attributes:
       ref_counts: Pre-computed reference counts for each object.
       include_defaults: Whether to include default parameter values.
       deep_defaults: Whether to recursively expand callable defaults.
+      json_serializable: Whether to coerce leaf values into JSON-safe
+        scalar/list forms.
       memo: Maps object id() to assigned _id_ string.
 
   Example:
@@ -93,6 +95,7 @@ class SerializationContext(BaseContext):
     ref_counts: dict[int, int],
     include_defaults: bool = False,
     deep_defaults: bool = True,
+    json_serializable: bool = False,
   ) -> None:
     """Initialize a serialization context.
 
@@ -107,10 +110,13 @@ class SerializationContext(BaseContext):
             include_defaults is True. If False, callable defaults are
             serialized with just `_target_` and `_call_: false` without
             their own defaults.
+        json_serializable: Whether to coerce leaf values into JSON-safe
+          scalar/list forms.
     """
     self.ref_counts = ref_counts
     self.include_defaults = include_defaults
     self.deep_defaults = deep_defaults
+    self.json_serializable = json_serializable
     self.memo: dict[int, str] = {}
     self._counter = 0
 
