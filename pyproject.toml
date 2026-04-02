@@ -1,6 +1,6 @@
 [project]
 name = "fiddledyn"
-version = "0.1.0"
+version = "0.0.1"
 description = "A dynamic config loader and serializer based on Fiddle."
 readme = "README.md"
 authors = [{ name = "acecchini", email = "ale.cecchini.valette@gmail.com" }]
