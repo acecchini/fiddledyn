@@ -24,11 +24,11 @@ dev = [
 [tool.uv]
 environments = ["sys_platform == 'linux'", "sys_platform == 'darwin'"]
 default-groups = ["dev"]
-required-version = ">=0.9.18,<0.10.0"
+required-version = ">=0.11.1,<0.12.0"
 python-preference = "only-managed"
 
 [build-system]
-requires = ["uv_build>=0.9.18,<0.10.0"]
+requires = ["uv_build>=0.11.1,<0.12.0"]
 build-backend = "uv_build"
 
 [tool.pyright]

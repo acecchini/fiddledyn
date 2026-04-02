@@ -2,7 +2,7 @@
 
 ## Environment & Architecture
 - **Root Path:** `~/libraries/fiddledyn` (All paths relative to this root)
-- **Python:** `3.12.12`
+- **Python:** `3.12`
 - **Package Manager:** [`uv`](https://docs.astral.sh/uv/)
 - **Configuration:** `pyproject.toml` (Dependencies & Tooling), `ruff.toml` (Linter & Formatter configs), `pytest.toml` (Testing configs)
 - **Dependency Source:** `.venv/lib/python3.12/site-packages/` (READ CODE SOURCE HERE)
@@ -17,7 +17,7 @@
 │       └── ci.yml                     # Main CI pipeline (Static Analysis + Tests)
 ├── .venv/                             # Virtual environment (Managed by uv)
 │   └── lib/python3.12/site-packages/  # ALL external dependencies (kvikio, runtimekit, etc.) are located here
-├── .envrc                             # Direnv configuration - We activate here the venv env and instaoll pre-commit hooks
+├── .envrc                             # Direnv configuration - We activate here the venv env and install pre-commit hooks
 ├── .env.xx                            # Environment variables (i.e. .env, .env.test)
 ├── notebooks/                         # Jupyter notebooks
 ├── src/                               # Main source code
