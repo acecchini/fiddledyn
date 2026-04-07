@@ -96,7 +96,7 @@ def get_target_name(fn_or_cls: Any) -> str:
   if module is None or (qualname is None and name is None):
     return str(fn_or_cls)
 
-  if module in ("builtins",):
+  if module == "builtins":
     return qualname or name  # type: ignore[return-value]
 
   # When qualname matches name there is no class nesting — use directly.
@@ -111,6 +111,4 @@ def get_target_name(fn_or_cls: Any) -> str:
     resolve_target(qualname_path)
     return qualname_path
   except ImportError:
-    pass
-
-  return f"{module}.{name}"
+    return f"{module}.{name}"

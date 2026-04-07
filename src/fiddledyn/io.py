@@ -8,6 +8,7 @@ Functions:
     dump_yaml: Serialize a Config object to YAML string or file.
 """
 
+import pathlib
 from typing import Any
 
 import yaml
@@ -59,7 +60,7 @@ def load_yaml(
   """
   if ctx is None:
     ctx = ParserContext()
-  with open(file_path, "r") as f:
+  with pathlib.Path(file_path).open("r", encoding="utf-8") as f:
     data = yaml.safe_load(f)
     if as_dict:
       return data
@@ -104,7 +105,6 @@ def dump_yaml(
   data = config_to_dict(obj, include_defaults=include_defaults)
   yaml_str = yaml.dump(data, sort_keys=False, default_flow_style=None)
   if file_path:
-    with open(file_path, "w") as f:
-      f.write(yaml_str)
+    pathlib.Path(file_path).write_text(yaml_str, encoding="utf-8")
     return None
   return yaml_str

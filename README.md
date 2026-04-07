@@ -37,18 +37,18 @@ python main.py -f config.yaml model.lr=0.001 optimizer=@adam.yaml
 
 ## Features
 
-| Feature | Description |
-|---------|-------------|
-| **CLI Overrides** | Deep nested values via dot notation (`model.encoder.dim=1024`) |
-| **DAG References** | Share instances across files with `_id_`/`_ref_` |
-| **Partial Configs** | Deferred instantiation with `_partial_: true` |
-| **Callable References** | Pass any callable (class, function, method) using `_call_: false` |
-| **File Overrides** | Replace branches with `key=@file.yaml` |
-| **Positional Args** | Support for `*args` via `_args_` |
-| **Include Defaults** | Serialize configs with parameter defaults |
-| **Shallow/Deep Defaults** | Control recursive expansion of callable defaults |
-| **Round-Trip Safe** | Full serialization preserving all metadata |
-| **Backend Agnostic** | Works with both `nemo_run` and `fiddle` |
+| Feature                   | Description                                                       |
+| ------------------------- | ----------------------------------------------------------------- |
+| **CLI Overrides**         | Deep nested values via dot notation (`model.encoder.dim=1024`)    |
+| **DAG References**        | Share instances across files with `_id_`/`_ref_`                  |
+| **Partial Configs**       | Deferred instantiation with `_partial_: true`                     |
+| **Callable References**   | Pass any callable (class, function, method) using `_call_: false` |
+| **File Overrides**        | Replace branches with `key=@file.yaml`                            |
+| **Positional Args**       | Support for `*args` via `_args_`                                  |
+| **Include Defaults**      | Serialize configs with parameter defaults                         |
+| **Shallow/Deep Defaults** | Control recursive expansion of callable defaults                  |
+| **Round-Trip Safe**       | Full serialization preserving all metadata                        |
+| **Backend Agnostic**      | Works with both `nemo_run` and `fiddle`                           |
 
 ---
 
@@ -56,14 +56,14 @@ python main.py -f config.yaml model.lr=0.001 optimizer=@adam.yaml
 
 FiddleDyn uses special keys prefixed with `_` to control configuration behavior:
 
-| Key | Type | Description |
-|-----|------|-------------|
-| `_target_` | `str` | Dotted path to the class/function to instantiate |
-| `_partial_` | `bool` | If `true`, creates a `Partial` instead of `Config` |
-| `_call_` | `bool` | If `false`, returns the raw class/function reference |
-| `_id_` | `str` | Registers the object in the global registry |
-| `_ref_` | `str` | References a registered object by its ID |
-| `_args_` | `list` | Positional arguments to pass to the target |
+| Key         | Type   | Description                                          |
+| ----------- | ------ | ---------------------------------------------------- |
+| `_target_`  | `str`  | Dotted path to the class/function to instantiate     |
+| `_partial_` | `bool` | If `true`, creates a `Partial` instead of `Config`   |
+| `_call_`    | `bool` | If `false`, returns the raw class/function reference |
+| `_id_`      | `str`  | Registers the object in the global registry          |
+| `_ref_`     | `str`  | References a registered object by its ID             |
+| `_args_`    | `list` | Positional arguments to pass to the target           |
 
 ---
 
@@ -137,7 +137,7 @@ Pass raw classes or functions instead of instantiating them:
 _target_: mylib.OptimizerFactory
 optimizer_cls:
   _target_: torch.optim.Adam
-  _call_: false  # Returns the Adam class, not an instance
+  _call_: false # Returns the Adam class, not an instance
 scheduler_cls:
   _target_: torch.optim.lr_scheduler.CosineAnnealingLR
   _call_: false
@@ -158,18 +158,18 @@ Share object instances across your configuration using `_id_` and `_ref_`:
 # config.yaml
 shared_encoder:
   _target_: mylib.Encoder
-  _id_: enc  # Register with ID "enc"
+  _id_: enc # Register with ID "enc"
   vocab_size: 50000
 
 model1:
   _target_: mylib.Model
   encoder:
-    _ref_: enc  # Reference the shared encoder
+    _ref_: enc # Reference the shared encoder
 
 model2:
   _target_: mylib.Model
   encoder:
-    _ref_: enc  # Same encoder instance!
+    _ref_: enc # Same encoder instance!
 ```
 
 ```python
@@ -219,8 +219,8 @@ For functions requiring positional arguments:
 ```yaml
 # layer.yaml
 _target_: mylib.create_layer
-_args_: [64, 128]  # Positional args
-bias: true          # Keyword arg
+_args_: [64, 128] # Positional args
+bias: true # Keyword arg
 ```
 
 Equivalent to: `create_layer(64, 128, bias=True)`
@@ -242,6 +242,7 @@ dyn.config_to_dict(config)
 ```
 
 This works for all callable types:
+
 - Classes: `cls=MyClass` → `{"_target_": "mylib.MyClass", "_call_": false}`
 - Functions: `fn=my_func` → `{"_target_": "mylib.my_func", "_call_": false}`
 - Built-ins: `fn=sqrt` → `{"_target_": "math.sqrt", "_call_": false}`
@@ -434,10 +435,10 @@ name = dyn.get_target_name(torch.optim.Adam)
 
 FiddleDyn supports two backends:
 
-| Backend | Config Type | Partial Type | Requirement |
-|---------|-------------|--------------|-------------|
-| `fiddle` (default) | `fiddle.Config` | `fiddle.Partial` | (included) |
-| `nemo` | `nemo_run.Config` | `nemo_run.Partial` | `pip install fiddledyn[nemo]` |
+| Backend            | Config Type       | Partial Type       | Requirement                   |
+| ------------------ | ----------------- | ------------------ | ----------------------------- |
+| `fiddle` (default) | `fiddle.Config`   | `fiddle.Partial`   | (included)                    |
+| `nemo`             | `nemo_run.Config` | `nemo_run.Partial` | `pip install fiddledyn[nemo]` |
 
 ```python
 # Check if NeMo Run is available
@@ -504,7 +505,7 @@ python train.py \
 
 ## Architecture
 
-```
+```text
 src/fiddledyn/
 ├── core/           # Backend, ParserContext, DeferredReference
 ├── parsing/        # dict_to_config, ConfigParser

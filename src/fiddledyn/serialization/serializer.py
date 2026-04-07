@@ -12,6 +12,7 @@ objects to dictionary form, with proper handling of:
 
 import collections
 import inspect
+import pathlib
 from typing import Any
 
 import fiddle as fdl
@@ -161,8 +162,7 @@ class ConfigSerializer(BaseSerializer):
     data = self.serialize(obj)
     yaml_str = yaml.dump(data, sort_keys=False, default_flow_style=None)
     if file_path:
-      with open(file_path, "w") as f:
-        f.write(yaml_str)
+      pathlib.Path(file_path).write_text(yaml_str, encoding="utf-8")
       return None
     return yaml_str
 
@@ -203,7 +203,7 @@ class ConfigSerializer(BaseSerializer):
       if self.include_defaults and self.deep_defaults:
         try:
           sig = inspect.signature(cfg)
-          for name, param in sig.parameters.items():
+          for param in sig.parameters.values():
             if param.kind in (
               inspect.Parameter.VAR_POSITIONAL,
               inspect.Parameter.VAR_KEYWORD,
@@ -334,9 +334,10 @@ class ConfigSerializer(BaseSerializer):
             val = all_args[pos_index]
             has_value = True
             consumed_keys.add(pos_index)
-        elif param.kind == inspect.Parameter.VAR_KEYWORD:
-          continue
-        elif param.kind == inspect.Parameter.VAR_POSITIONAL:
+        elif (
+          param.kind == inspect.Parameter.VAR_KEYWORD
+          or param.kind == inspect.Parameter.VAR_POSITIONAL
+        ):
           continue
         elif name in all_args:
           val = all_args[name]

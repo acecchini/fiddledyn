@@ -7,7 +7,7 @@ NeMo Run is an optional dependency. When not installed, only the Fiddle
 backend is available.
 """
 
-from enum import StrEnum
+from enum import Enum
 from typing import TYPE_CHECKING, Any
 
 import fiddle as fdl
@@ -22,7 +22,7 @@ except ImportError:
   HAS_NEMO_RUN = False
 
 
-class Backend(StrEnum):
+class Backend(str, Enum):
   """Backend configuration system selector.
 
   FiddleDyn supports two configuration backends:
